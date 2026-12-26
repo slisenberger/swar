@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sWAR player page</title>
+<meta name="description" content="Where a player ranks among the greatest of all time, and where the value came from, season by season.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="sWAR">
+<meta property="og:title" content="sWAR player page">
+<meta property="og:description" content="Where a player ranks among the greatest of all time, and where the value came from, season by season.">
+<meta property="og:url" content="https://slisenberger.github.io/swar/player.html">
+<meta property="og:image" content="https://slisenberger.github.io/swar/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="data/rankings.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="site.css">
+<style>
+.who { max-width: 1040px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap; }
+.head h1 { font-size: 24px; }
+.why { font-size: 17px; line-height: 1.5; color: var(--text-bright); max-width: 72ch; }
+.stats { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 8px 0; }
+.stats dt { font-size: 12px; color: var(--text-muted); }
+.stats dd { font: 600 16px var(--font-mono); color: var(--text-bright); }
+.stats.big { margin-top: 18px; }
+.stats.big dd { font-size: 22px; }
+.bridge { max-width: 900px; }
+.bridge td { padding: 8px; }
+.bridge td.l { white-space: normal; width: 44%; }
+.bridge b { font-weight: 600; color: var(--text-bright); }
+.bridge small { display: block; font-size: 12px; font-weight: 400; color: var(--text-muted); }
+.bridge tr { background: none !important; }
+.bar { position: relative; height: 14px; min-width: 200px; }
+.bar i { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+.bar .up { background: #2f8f41; } .bar .down { background: #b5453f; } .bar .total { background: var(--accent); }
+.similar { max-width: 700px; }
+@media (max-width: 760px) { .stats.big dd { font-size: 20px; } .picker, .picker input { width: 100%; } .bridge td.l { width: auto; } .stats { gap: 10px 22px; } }
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Site">
+  <a href="explorer.html" class="brand">sWAR</a>
+  <a href="explorer.html">Rankings</a>
+  <a href="leaderboards.html">Leaders</a>
+  <a href="compare.html">Compare</a>
+  <a href="methodology.html">Method</a>
+</nav>
+<header class="head">
+  <div class="who"><div><h1 id="name">&nbsp;</h1><p id="bio"></p></div>
+  <span class="picker"><label class="sr-only" for="search">Find another player</label><input type="text" id="search" placeholder="Find another player"></span></div>
+</header>
+<main class="wrap" id="main"><p class="status">Loading&hellip;</p></main>
+
+<script src="site.js"></script>
+<script>
+let player, detail;
+
+// ── Where the WAR comes from ──
+function parts() {
+  const b = detail.bridge, p = player, r = [];
+  const framing = !p.is_nlb && p.career_framing_runs && Math.abs(p.career_framing_runs) >= 1
+    ? `Includes ${signed(p.career_framing_runs, 0)} runs of pitch framing` : '';
+  const add = (key, label, note, v = b[key]) => { if (Math.abs(v) >= 0.05) r.push({ key, label, note, v }); };
+  // A replacement hits or pitches below average but fields and runs like anyone else,
+  // so the replacement credit belongs with batting and pitching.
+  const versus = (v, extra, who) => Math.abs(extra) < 0.05 ? `Compared with an average ${who}` : `Compared with a replacement. Against an average ${who}: ${signed(v)}`;
+  add('batting', 'Batting', versus(b.batting, b.replacement_bat, p.is_pitcher && !p.two_way ? 'pitcher at bat' : 'hitter'), b.batting + b.replacement_bat);
+  add('pitching', 'Pitching', versus(b.pitching, b.replacement_pit, 'pitcher'), b.pitching + b.replacement_pit);
+  add('fielding', 'Fielding', framing || 'Compared with an average fielder at the position');
+  add('baserunning', 'Baserunning', 'Steals, extra bases and avoiding double plays');
+  add('position', 'Position played', b.position >= 0 ? 'Credit for harder positions' : 'Charge for easier positions');
+  add('league', 'League strength', p.japan_only ? 'Cost for being compared with majors that were not yet fully integrated' : p.nlb_seasons ? 'Cost for playing in leagues that were easier to stand out in' : 'Cost for playing before the majors were fully integrated, or in a weaker major league');
+  add('innings', closer() ? 'High-pressure innings' : 'Workload adjustment',
+    closer() ? 'Credit for pitching in close games' : b.innings < 0
+      ? 'Pitched in an era of huge workloads, so innings are scaled down to a modern season'
+      : 'Pitched in an era of lighter workloads, so innings are scaled up');
+  add('military', 'Military service', 'Estimate for time lost to war');
+  // Round so the figures shown add up to the total shown.
+  const total = Math.round(p.career_war * 10);
+  for (const x of r) { x.t = Math.floor(x.v * 10); x.rest = x.v * 10 - x.t; }
+  let left = total - r.reduce((s, x) => s + x.t, 0);
+  for (const x of [...r].sort((x, y) => y.rest - x.rest)) if (left-- > 0) x.t++;
+  return r.map(x => ({ ...x, v: x.t / 10 }));
+}
+const closer = () => {
+  const lines = [detail.stats.pit, player.japan_stats?.pit].filter(Boolean), sum = k => lines.reduce((t, s) => t + s[k], 0);
+  return lines.length > 0 && sum('ip') / sum('g') < 2.5;
+};
+
+function whySentence(rows) {
+  const p = player, skills = rows.filter(r => !['league', 'innings', 'military'].includes(r.key));
+  const b = detail.bridge;
+  const words = { batting: b.batting > 0 ? 'hitting' : 'playing regularly', pitching: b.pitching > 0 ? 'pitching' : 'pitching a lot of innings', fielding: 'fielding', baserunning: 'baserunning', position: 'playing harder positions' };
+  const plus = skills.filter(r => r.v >= 3).sort((a, b) => b.v - a.v).slice(0, 2);
+  if (plus[1] && plus[1].v < plus[0].v / 8) plus.pop();
+  let s = plus.length ? `mostly for ${plus.map(r => `${words[r.key]} (${signed(r.v)} wins)`).join(' and ')}` : 'with no single strength that stands out';
+  const costWords = { batting: 'weak hitting', pitching: 'weak pitching', fielding: 'poor fielding', baserunning: 'poor baserunning', position: 'playing easier positions', league: 'the league strength cost', innings: 'innings being scaled down' };
+  const cost = rows.filter(r => costWords[r.key] && r.v <= -Math.max(3, p.career_war * 0.05)).sort((a, b) => a.v - b.v)[0];
+  if (cost) s += `, held back by ${costWords[cost.key]} (${signed(cost.v)})`;
+  const place = key => PLAYERS.reduce((n, q) => n + (q[key] > p[key]), 1);
+  const peak = place('prime7'), career = place('career_war');
+  if (peak < career * 0.75) s += `. The best seasons stand out more than the career total: #${peak} for best seven, #${career} for career WAR`;
+  else if (career < peak * 0.75) s += `. The career total stands out more than the best seasons: #${career} for career WAR, #${peak} for best seven`;
+  return `Ranks #${p.rank} of ${PLAYERS.length.toLocaleString('en')}, ${s}.`;
+}
+
+function breakdown(rows) {
+  const lo = Math.min(0, ...cumulative(rows)), hi = Math.max(...cumulative(rows), 0.1), at = v => (v - lo) / (hi - lo) * 100;
+  let sum = 0;
+  const bar = (a, b, cls) => `<div class="bar" aria-hidden="true"><i class="${cls}" style="left:${at(Math.min(a, b))}%;width:${Math.max(0.4, Math.abs(at(b) - at(a)))}%"></i></div>`;
+  return `<table class="data bridge"><tbody>${rows.map(r => {
+    const from = sum;
+    sum += r.v;
+    return `<tr><td class="l"><b>${r.label}</b><small>${r.note}</small></td><td class="barcell hide-sm">${bar(from, sum, r.v < 0 ? 'down' : 'up')}</td><td>${signed(r.v)}</td></tr>`;
+  }).join('')}</tbody><tfoot><tr><td class="l">Career WAR</td><td class="barcell hide-sm">${bar(0, player.career_war, 'total')}</td><td>${num(player.career_war)}</td></tr></tfoot></table>`;
+}
+function cumulative(rows) { let s = 0; return rows.map(r => s += r.v); }
+
+// ── Familiar numbers ──
+function statLines() {
+  const p = player, here = statLine(detail.stats), there = p.japan ? statLine(p.japan_stats) : '';
+  const head = text => here && there ? `<p class="legend">${text}</p>` : '';
+  return head(p.nlb_seasons ? 'Outside Japan' : 'In the AL and NL') + here + head('In Japan') + there
+    + (p.nlb_seasons ? `<p class="legend">For Negro Leagues seasons, these are documented games only. Many box scores are lost, so the real totals were higher. WAR credits a full season for each of those years. <a href="${withJapan('methodology.html#negro-leagues')}">How that works</a></p>` : '')
+    + (there ? '<p class="legend">Totals in Japan are as recorded there, from 1950 on, not converted.</p>' : '');
+}
+function statLine({ bat, pit }) {
+  const p = player, out = [];
+  const three = v => v.toFixed(3).replace(/^0/, ''), n = v => v.toLocaleString('en');
+  const cell = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+  const batting = bat && (!p.is_pitcher || p.two_way), pitching = pit && (p.is_pitcher || p.two_way);
+  if (batting) out.push(cell('Games', n(bat.g)) + cell('PA', n(bat.pa)) + cell('H', n(bat.h)) + cell('HR', n(bat.hr)) + cell('RBI', n(bat.rbi)) + cell('SB', n(bat.sb)) + cell('AVG', three(bat.avg)) + cell('OBP', three(bat.obp)) + cell('SLG', three(bat.slg)));
+  if (pitching) out.push(cell('W-L', `${pit.w}-${pit.l}`) + cell('ERA', pit.era.toFixed(2)) + cell('Games', n(pit.g)) + cell('IP', n(pit.ip)) + cell('SO', n(pit.so)) + (pit.sv >= 20 ? cell('SV', pit.sv) : ''));
+  return out.map(x => `<dl class="stats">${x}</dl>`).join('');
+}
+
+// ── Similar careers ──
+function similar() {
+  const keys = ['career_war', 'prime7', 'apex3', 'era11', 'dwar'];
+  const max = keys.map(k => Math.max(...PLAYERS.map(p => Math.abs(p[k]))));
+  const gap = p => keys.reduce((s, k, i) => s + ((p[k] - player[k]) / max[i]) ** 2, 0);
+  return PLAYERS.filter(p => p !== player && p.is_pitcher === player.is_pitcher).map(p => [gap(p), p]).sort((a, b) => a[0] - b[0]).slice(0, 5).map(x => x[1]);
+}
+
+// ── Season chart ──
+function drawChart() {
+  const canvas = $('years');
+  if (!canvas) return;
+  const s = oneRowPerYear(detail.season_detail), H = 210, pad = { l: 30, r: 6, t: 10, b: 24 };
+  const best = new Set([...s].sort((a, b) => b.war - a.war).slice(0, 7));
+  const y0 = s[0].year, y1 = s[s.length - 1].year, n = y1 - y0 + 1;
+  const lo = Math.min(0, ...s.map(x => x.war)), hi = Math.max(1, ...s.map(x => x.war)) * 1.05;
+  const { ctx, width } = openCanvas(canvas, H);
+  const slot = Math.min(46, (width - pad.l - pad.r) / n), Y = v => H - pad.b - (v - lo) / (hi - lo) * (H - pad.t - pad.b);
+  const step = niceStep(hi - lo, 5);
+  ctx.textAlign = 'right';
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+    ctx.fillStyle = '#9aa4af';
+    ctx.fillText(v, pad.l - 6, Y(v) + 4);
+    ctx.fillStyle = v === 0 ? '#4d5561' : '#21262d';
+    ctx.fillRect(pad.l, Y(v), width - pad.l - pad.r, 1);
+  }
+  ctx.textAlign = 'center';
+  const every = Math.ceil(34 / slot);
+  for (let i = 0; i < n; i += every) { ctx.fillStyle = '#9aa4af'; ctx.fillText(y0 + i, pad.l + slot * (i + 0.5), H - 7); }
+  for (const x of s) {
+    const [top7, other] = x.home === false && !player.japan_only ? ['#ff9db0', '#8a4a59'] : ['#58a6ff', '#34567f'];
+    ctx.fillStyle = best.has(x) ? top7 : other;
+    const top = Math.min(Y(0), Y(x.war));
+    ctx.fillRect(pad.l + slot * (x.year - y0) + slot * 0.1, top, slot * 0.8, Math.max(1, Math.abs(Y(0) - Y(x.war))));
+    if (x.credit) {
+      ctx.fillStyle = '#bc8cff';
+      ctx.fillRect(pad.l + slot * (x.year - y0) + slot * 0.1, Y(x.war), slot * 0.8, Y(x.war - x.credit) - Y(x.war));
+    }
+  }
+  const tip = $('tip');
+  canvas.onpointermove = e => {
+    const x = s.find(d => d.year === y0 + Math.floor((e.offsetX - pad.l) / slot));
+    if (!x) return canvas.onpointerleave();
+    tip.innerHTML = `<b>${x.year}</b> ${num(x.war)} WAR${notPlayed(x) ? '<br>Estimated: military service' : x.credit ? `<br>${num(x.credit)} of it estimated: military service` : ''}`;
+    tip.style.display = 'block';
+    tip.style.top = '0';
+    tip.style.left = Math.min(e.offsetX + 12, width - tip.offsetWidth) + 'px';
+  };
+  canvas.onpointerleave = () => { tip.style.display = 'none'; };
+}
+
+function seasonTable() {
+  const p = player, s = detail.season_detail, pitched = s.some(x => x.pitch_runs), catcher = !p.is_nlb && p.career_framing_runs;
+  const keys = [['wraa', 'Batting'], ['fielding', 'Fielding'], ...(catcher ? [['framing', 'Framing']] : []), ['baserunning', 'Running'], ['pos_adj', 'Position'], ...(pitched ? [['pitch_runs', 'Pitching']] : []), ...(p.two_way ? [['war_pitch', 'Pitching WAR']] : [])];
+  const cell = (k, v) => k === 'war_pitch' ? `<td>${num(v || 0)}</td>` : k === 'pos_adj' ? `<td>${num(v, 0)}</td>` : runs(v);
+  const total = k => s.reduce((t, x) => t + (x[k] || 0), 0);
+  return `<div class="scroll"><table class="data"><thead><tr><th class="c">Year</th><th class="c">Pos</th><th>WAR</th>${keys.map(k => `<th>${k[1]}</th>`).join('')}</tr></thead><tbody>${
+    s.map(x => notPlayed(x)
+      ? `<tr><td class="c">${x.year}</td><td class="c"></td><td class="strong">${num(x.war)}</td><td class="l dim" colspan="${keys.length}">Estimated: in military service</td></tr>`
+      : `<tr><td class="c">${x.year}${x.home === false && !p.japan_only ? ' <span class="flag flag-jp">JPN</span>' : ''}</td><td class="c">${x.pos}</td><td class="strong">${num(x.war)}${partCredit(x)}</td>${keys.map(k => cell(k[0], x[k[0]])).join('')}</tr>`).join('')
+  }</tbody><tfoot><tr><td class="c">Total</td><td></td><td>${num(p.career_war)}</td>${keys.map(k => `<td>${num(total(k[0]), k[0] === 'war_pitch' ? 1 : 0)}</td>`).join('')}</tr></tfoot></table></div>
+<p class="legend">${p.two_way ? 'The WAR columns are' : 'WAR is'} in wins above replacement; the other columns are runs above average (about 10 runs to a win).${catcher ? ' Framing is already counted in fielding.' : ''}${p.japan ? ' Seasons in Japan are converted to what they would be worth in the AL and NL.' : ''}</p>`;
+}
+
+// ── Runs split by skill ──
+// Zero means the skill was not measured or never came up.
+function skillTable(title, skills, note, total) {
+  const rows = detail.season_detail.filter(x => skills.some(([k]) => x[k]));
+  const keys = skills.filter(([k]) => rows.some(x => x[k]));
+  if (!keys.length) return '';
+  const cell = v => `<td class="${tone(v)}">${num(v || null)}</td>`;
+  const add = (list, f) => list.reduce((t, x) => t + (f(x) || 0), 0);
+  const all = x => add(skills, ([k]) => x[k]);
+  return `<h2>${title}</h2>
+<div class="scroll"><table class="data skills"><thead><tr><th class="c">Year</th>${keys.map(([, label, stat]) => `<th>${stat ? `<a href="${withJapan(`leaderboards.html?view=career&stat=${stat}`)}">${label}</a>` : label}</th>`).join('')}${total ? '<th>All pitching</th>' : ''}</tr></thead><tbody>${
+    rows.map(x => `<tr><td class="c">${x.year}</td>${keys.map(([k]) => cell(x[k])).join('')}${total ? `<td class="strong">${num(all(x))}</td>` : ''}</tr>`).join('')
+  }</tbody><tfoot><tr><td class="c">Total</td>${keys.map(([k]) => `<td>${num(add(rows, x => x[k]))}</td>`).join('')}${total ? `<td>${num(add(rows, all))}</td>` : ''}</tr></tfoot></table></div>
+<p class="legend">${note} Pick a heading for the career leaders.</p>`;
+}
+function skillTables() {
+  const p = player, pitched = p.is_pitcher || p.two_way;
+  const noSplit = pitched && (p.pre_1900 || p.nlb_seasons) ? ' Before 1901 and in the Negro Leagues pitchers are rated on runs allowed, so those seasons are not split.' : '';
+  return (pitched ? skillTable('Pitching by skill', [
+    ['pit_fip', 'FIP', 'fip'], ['pit_contact', 'Spray', 'contact'], ['pit_wild', 'Wild pitches', 'wild'], ['pit_pickoff', 'Pickoffs', 'pickoffs'], ['pit_running', 'Holding runners', 'running'], ['pit_framing', 'Catcher framing'],
+  ], `Runs above average. FIP is strikeouts, walks, hit batters and home runs. Spray is where balls in play were hit, whoever fielded them, from 1910. Catcher framing takes back the help he got from his catchers.${noSplit}`, true) : '')
+    + (!p.is_pitcher || p.two_way ? skillTable('Fielding and running by skill', [
+      ['framing', 'Framing', 'framing'], ['fld_catch', 'Catcher throwing', 'catch'], ['fld_arm', 'Outfield arm', 'arm'], ['br_sbcs', 'Stealing', 'steals'], ['br_adv', 'Extra bases', 'bases'], ['br_gidp', 'Double plays', 'dp'],
+    ], 'Runs above average, already counted in Fielding and Running above. The rest of Fielding is balls caught and plays made.') : '');
+}
+
+function render() {
+  const p = player, rows = parts(), like = similar();
+  document.title = `${p.name}: sWAR`;
+  $('name').innerHTML = esc(p.name) + flags(p);
+  const played = detail.season_detail.filter(x => !notPlayed(x)).length, nlb = p.nlb_seasons;
+  const both = nlb && nlb < played ? ` · ${nlb} of ${played} seasons in the Negro Leagues (${num(p.nlb_war)} WAR)` : '';
+  const abroad = p.japan_only ? ' · All in Japan' : p.japan ? ` · ${p.japan} of ${played} seasons in Japan (${num(p.japan_war)} WAR)` : '';
+  $('bio').textContent = `#${p.rank} all time · ${p.two_way ? 'Pitched and hit' : p.primary_pos} · ${p.years}${both}${abroad}`;
+  $('main').innerHTML = `
+<p class="why">${esc(whySentence(rows))}</p>
+<dl class="stats big"><div><dt>Score</dt><dd>${num(p.score)}</dd></div><div><dt>WAR</dt><dd>${num(p.career_war)}</dd></div><div><dt>Best season</dt><dd>${num(p.best_season)}</dd></div><div><dt>Best 7</dt><dd>${num(p.prime7)}</dd></div></dl>
+<h2>Season by season</h2>
+<div class="chart"><canvas id="years" role="img" aria-label="WAR in each season; the table below has the figures"></canvas><div class="tip" id="tip"></div></div>
+<p class="legend"><span class="swatch" style="background:#58a6ff"></span>Best 7 seasons<span class="swatch" style="background:#34567f"></span>Other seasons${p.japan && !p.japan_only ? '<span class="swatch" style="background:#ff9db0"></span>In Japan (lighter: best 7)' : ''}${p.war_credit > 0 ? '<span class="swatch" style="background:#bc8cff"></span>Estimated, military service' : ''}</p>
+<h2>Where the ${num(p.career_war)} wins come from</h2>
+${breakdown(rows)}
+<h2>${p.nlb_seasons ? 'Recorded statistics' : 'Career statistics'}</h2>
+${statLines()}
+<h2>Seasons</h2>
+${seasonTable()}
+${skillTables()}
+<h2>Similar careers</h2>
+<table class="data similar"><thead><tr><th class="rank">#</th><th class="l">Player</th><th class="c">Pos</th><th>Score</th><th>WAR</th><th></th></tr></thead><tbody>${
+  like.map(q => `<tr><td class="rank">${q.rank}</td><td class="l name"><a href="${playerUrl(q)}">${esc(q.name)}</a></td><td class="c">${posLabel(q)}</td><td class="strong">${num(q.score)}</td><td class="strong">${num(q.career_war)}</td><td><a href="${withJapan(`compare.html?players=${p.id},${q.id}`)}" aria-label="Compare with ${esc(q.name)}">Compare</a></td></tr>`).join('')}</tbody></table>`;
+  drawChart();
+}
+addEventListener('resize', debounce(() => { if (detail) drawChart(); }, 150));
+
+(async () => {
+  const id = new URLSearchParams(location.search).get('id');
+  try {
+    // An unknown id must reach the message below, not the network error.
+    // With seasons in Japan counted, some men on the list have no file of their own.
+    const load = () => id && /^[\w.-]+$/.test(id) ? getJson(`data/players/${id}.json`).catch(e => e) : null;
+    const early = japan || id?.startsWith('npb_') ? null : load();
+    const inJapan = japan ? null : getJson('data/japan_index.json').catch(() => ({}));
+    await loadPlayers();
+    attachPicker($('search'), p => { location.href = playerUrl(p); });
+    player = BY_ID.get(id);
+    const seasons = inJapan && (await inJapan)[id], years = `${seasons} season${seasons === 1 ? '' : 's'}`;
+    if (!player && seasons) {
+      $('name').textContent = 'Not on the main list';
+      $('main').innerHTML = `<p class="status">This player had ${years} in Japan, and is on the list only when those are counted. <button type="button" class="link" id="count-japan">Count seasons in Japan</button></p>`;
+      $('count-japan').onclick = () => reloadWithJapan(true);
+      return;
+    }
+    if (!player) {
+      $('name').textContent = 'Player not found';
+      $('main').innerHTML = '<p class="status">Search for a player above, or go to the <a href="explorer.html">rankings</a>. The list covers players with more than 5 career WAR.</p>';
+      $('search').focus();
+      return;
+    }
+    detail = player.unlisted ? { bridge: {}, stats: {}, season_detail: [] } : await (early || load());
+    if (detail instanceof Error) throw detail;
+    if (player.japan) {
+      for (const k of ['batting', 'fielding', 'baserunning', 'position', 'pitching', 'replacement_bat', 'replacement_pit', 'league', 'innings', 'military']) {
+        detail.bridge[k] = (detail.bridge[k] || 0) + (player.japan_bridge[k] || 0);
+      }
+      detail.season_detail = [...detail.season_detail, ...player.extra].sort((a, b) => a.year - b.year);
+    }
+    if (japan) noteBar(JAPAN_NOTE + (player.unlisted ? '' : ' <button type="button" class="link">Leave them out</button>'));
+    else if (seasons) noteBar(`Also played ${years} in Japan, not counted here. <button type="button" class="link">Count seasons in Japan</button>`);
+    render();
+  } catch (e) {
+    console.error(e);
+    $('main').innerHTML = '<p class="status err">Could not load this player. Check your connection and reload the page.</p>';
+  }
+})();
+</script>
+</body>
+</html>

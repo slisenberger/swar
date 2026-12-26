@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sWAR: the greatest baseball players of all time, ranked</title>
+<meta name="description" content="Every great baseball player from 1871 to today, Negro Leagues included, ranked by career value with extra weight on their best seasons.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="sWAR">
+<meta property="og:title" content="sWAR: the greatest baseball players of all time, ranked">
+<meta property="og:description" content="Every great baseball player from 1871 to today, Negro Leagues included, ranked by career value with extra weight on their best seasons.">
+<meta property="og:url" content="https://slisenberger.github.io/swar/">
+<meta property="og:image" content="https://slisenberger.github.io/swar/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="data/rankings.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="site.css">
+<link rel="canonical" href="https://slisenberger.github.io/swar/">
+<style>
+.ranking tbody tr[data-id] { cursor: pointer; }
+.ranking tbody tr[data-id]:hover { background: var(--bg-hover); }
+.expander { background: none; border: 0; color: var(--text-muted); width: 24px; height: 24px; cursor: pointer; margin: -4px 2px -4px -6px; }
+.detail > td { padding: 0; background: var(--bg-raised); }
+.detail > td > div { padding: 10px 20px 14px 60px; text-align: left; font-family: var(--font-sans); }
+.detail .data { max-width: 760px; margin-bottom: 8px; }
+/* Stripes come from .alt so opened rows do not shift them */
+.ranking > tbody > tr:nth-child(even) { background: none; }
+.ranking > tbody > tr.alt { background: var(--bg-surface); }
+@media (max-width: 760px) { .ranking .name { white-space: normal; } }
+</style>
+</head>
+<body class="list">
+<nav class="nav" aria-label="Site">
+  <a href="explorer.html" class="brand">sWAR</a>
+  <a href="explorer.html" aria-current="page">Rankings</a>
+  <a href="leaderboards.html">Leaders</a>
+  <a href="compare.html">Compare</a>
+  <a href="methodology.html">Method</a>
+</nav>
+<header class="head">
+  <h1 id="title">The greatest baseball players of all time</h1>
+  <p>Ranked by <b>Score</b>: career wins above replacement (WAR), with extra weight on each player's best seasons. <a href="methodology.html">How it works</a></p>
+  <p class="key"><span class="flag flag-nlb">NLB</span> played in the Negro Leagues &nbsp; <span class="flag flag-wc">WC</span> includes an estimate for time lost to military service<span id="jp-key" hidden> &nbsp; <span class="flag flag-jp">JPN</span> seasons in Japan, and the WAR they add</span></p>
+</header>
+
+<div class="controls">
+  <div class="group"><label for="search">Search</label><input type="search" id="search" placeholder="Player name" autocomplete="off"></div>
+  <div class="group" id="positions" role="group" aria-label="Position"></div>
+  <div class="group"><span class="lbl">Years</span>
+    <input type="number" id="from" aria-label="From year" placeholder="From" min="1871">
+    <span aria-hidden="true">&ndash;</span>
+    <input type="number" id="to" aria-label="To year" placeholder="To" min="1871"></div>
+  <div class="group only-sm"><label for="sort">Sort by</label><select id="sort"></select></div>
+  <button type="button" class="btn" id="adjust-btn" aria-expanded="false" aria-controls="adjust">Adjust</button>
+  <span class="count" id="count" aria-live="polite"></span>
+</div>
+
+<div class="controls" id="adjust" hidden>
+  <div class="group"><label for="peak">Career total</label>
+    <input type="range" id="peak" min="0" max="6" step="0.5" value="3" aria-label="Weight on best seasons">
+    <span class="lbl">Best seasons</span></div>
+  <div class="group"><label><input type="checkbox" id="nlb" checked> Negro Leagues</label></div>
+  <div class="group"><label><input type="checkbox" id="mil" checked> Seasons lost to military service</label></div>
+  <div class="group"><label><input type="checkbox" id="old" checked> Careers that began before 1900</label></div>
+  <div class="group"><label><input type="checkbox" id="japan"> Seasons in Japan</label></div>
+</div>
+<div class="controls" id="custom" hidden>
+  <span><span id="this-list">Custom settings on. They apply to this list only. </span><button type="button" class="link" id="reset">Reset</button></span>
+  <span id="jp-note" hidden></span>
+</div>
+
+<main id="main"><p class="status">Loading players&hellip;</p></main>
+
+<script src="site.js"></script>
+<script>
+const COLUMNS = [
+  { key: 'place', label: '#', title: 'Place in this list: these positions, years and settings, by the column it is sorted by', cls: 'rank', asc: true },
+  { key: 'rank', label: 'Overall', title: 'All-time rank by Score, every position and year', cls: 'rank hide-sm', asc: true },
+  { key: 'name', label: 'Player', cls: 'l', asc: true },
+  { key: 'pos', label: 'Pos', cls: 'c hide-md', asc: true },
+  { key: 'years', label: 'Years', cls: 'c hide-md', asc: true },
+  { key: 'score', label: 'Score', title: 'Career WAR with extra weight on the best seasons' },
+  { key: 'war', label: 'WAR', title: 'Wins above replacement' },
+  { key: 'best7', label: 'Best 7', title: 'WAR in the best seven seasons', extra: true },
+  { key: 'bat', label: 'Batting', title: 'Runs above an average hitter', stat: 'wraa', career: 'career_bat_runs', extra: true },
+  { key: 'fld', label: 'Fielding', title: 'Runs above an average fielder', stat: 'fielding', career: 'career_field_runs', extra: true },
+  { key: 'run', label: 'Running', title: 'Baserunning runs above average', stat: 'baserunning', career: 'career_br_runs', extra: true },
+  { key: 'padj', label: 'Position', title: 'Runs of credit for a harder position, or charge for an easier one', stat: 'pos_adj', career: 'career_pos_adj', extra: true },
+  { key: 'pit', label: 'Pitching', title: 'Runs above an average pitcher', stat: 'pitch_runs', career: 'career_pitch_runs', extra: true },
+  // Only when the list is filtered to pitchers
+  { key: 'fip', label: 'FIP', title: 'Part of Pitching: runs saved through strikeouts, walks and home runs. From 1901, AL and NL', stat: 'pit_fip', career: 'career_pit_fip', extra: true, only: 'P' },
+  { key: 'spray', label: 'Spray', title: 'Part of Pitching: runs saved through where balls in play were hit. From 1910, AL and NL', stat: 'pit_contact', career: 'career_pit_contact', extra: true, only: 'P' },
+];
+// The overall rank gets its own column once the list is filtered, adjusted or sorted by something else. Before that it is the same as #.
+let span = null;
+const narrowed = () => state.pos !== 'All' || !!span || isCustom();
+const twoRanks = () => narrowed() || COLUMNS.some(c => c.key === state.sort && !c.asc && c.key !== 'score');
+const columns = () => COLUMNS.filter(c => c.key === 'rank' ? twoRanks() : !c.only || c.only === state.pos);
+const RUN_COLUMNS = COLUMNS.filter(c => c.stat);
+const PAGE = 200;
+const DEFAULTS = { pos: 'All', sort: 'score', dir: 'desc', peak: 3, nlb: true, mil: true, old: true, japan: false };
+const SWITCHES = ['nlb', 'mil', 'old', 'japan'];
+let state = { ...DEFAULTS }, rows = [], shown = PAGE, turn = 0;
+const open = new Set();
+
+// ── URL ──
+function readUrl() {
+  const q = new URLSearchParams(location.search);
+  state = {
+    pos: POSITIONS.includes(q.get('pos')) ? q.get('pos') : 'All',
+    sort: COLUMNS.some(c => c.key === q.get('sort')) ? q.get('sort') : 'score',
+    dir: q.get('dir') === 'asc' ? 'asc' : 'desc',
+    peak: q.has('peak') ? Math.min(6, Math.max(0, parseFloat(q.get('peak')) || 0)) : 3,
+    nlb: q.get('nlb') !== '0', mil: q.get('mil') !== '0', old: q.get('old') !== '0', japan: q.get('japan') === '1',
+  };
+  $('search').value = q.get('q') || '';
+  $('from').value = q.get('from') || '';
+  $('to').value = q.get('to') || '';
+  $('peak').value = state.peak;
+  for (const k of SWITCHES) $(k).checked = state[k];
+  if (isCustom()) toggleAdjust(true);
+}
+function writeUrl() {
+  const q = new URLSearchParams();
+  if ($('search').value.trim()) q.set('q', $('search').value.trim());
+  if ($('from').value) q.set('from', $('from').value);
+  if ($('to').value) q.set('to', $('to').value);
+  for (const k of ['pos', 'sort', 'dir', 'peak']) if (state[k] !== DEFAULTS[k]) q.set(k, state[k]);
+  for (const k of SWITCHES) if (state[k] !== DEFAULTS[k]) q.set(k, state[k] ? '1' : '0');
+  history.replaceState(null, '', q.size ? '?' + q : location.pathname);
+}
+const isCustom = () => ['peak', ...SWITCHES].some(k => state[k] !== DEFAULTS[k]);
+
+// ── Ranking: one row per player, valued only on the seasons and settings chosen ──
+function rank() {
+  const list = PLAYERS.filter(p => (state.nlb || !p.is_nlb) && (state.old || !p.pre_1900));
+  const recount = span || !state.mil;
+  rows = [];
+  for (const p of list) {
+    const r = { p, rank: p.rank, name: p.name, pos: posLabel(p), years: p.years, war: p.career_war, best7: p.prime7,
+      score: p.career_war + (p.score - p.career_war) * state.peak / AMPLITUDE };
+    for (const c of RUN_COLUMNS) r[c.key] = p[c.career];
+    if (recount) {
+      const wars = p.seasons
+        .filter(s => (state.mil || !notPlayed(s)) && (!span || (s.year >= span.from && s.year <= span.to)))
+        .map(s => state.mil ? s.war : s.war - s.credit).sort((a, b) => b - a);
+      if (!wars.length) continue;
+      r.war = wars.reduce((a, b) => a + b, 0);
+      r.best7 = wars.slice(0, 7).reduce((a, b) => a + b, 0);
+      r.score = scoreOf(wars, state.peak);
+      if (span) for (const c of RUN_COLUMNS) r[c.key] = undefined;
+    }
+    rows.push(r);
+  }
+  rows.sort((a, b) => b.score - a.score);
+}
+
+async function update() {
+  const mine = ++turn;
+  span = yearRange();
+  if (!columns().some(c => c.key === state.sort)) Object.assign(state, { sort: 'score', dir: 'desc' });
+  $('sort').innerHTML = columns().filter(c => !c.asc).map(c => `<option value="${c.key}">${c.label}</option>`).join('');
+  writeUrl();
+  $('title').textContent = span ? `The greatest baseball players of ${spanText(span)}` : 'The greatest baseball players of all time';
+  $('custom').hidden = !isCustom();
+  $('jp-note').hidden = $('jp-key').hidden = !state.japan;
+  $('this-list').hidden = !['peak', 'nlb', 'mil', 'old'].some(k => state[k] !== DEFAULTS[k]);
+  if (state.japan !== japan) setJapan(state.japan);
+  pills($('positions'), POSITIONS, state.pos, v => { state.pos = v; reset(); });
+  try {
+    if (span || !state.mil) await loadSeasons();
+    const list = state.japan ? await loadJapan() : LISTED;
+    if (mine !== turn) return;
+    if (PLAYERS !== list) usePlayers(list);
+    rank();
+    render();
+    if (span) {
+      const sums = sumSpan(await loadSpan(span.from, span.to));
+      if (mine !== turn) return;
+      for (const r of rows) {
+        const abroad = (r.p.extra || []).filter(s => s.year >= span.from && s.year <= span.to);
+        for (const c of RUN_COLUMNS) {
+          const more = c.stat in CAREER ? abroad : [];
+          r[c.key] = more.reduce((t, s) => (t || 0) + s[c.stat], sums.get(r.p.id)?.[c.stat] ?? null);
+        }
+      }
+      render();
+    }
+  } catch (e) {
+    if (mine === turn) $('main').innerHTML = '<p class="status err">Could not load the data. Check your connection and reload the page.</p>';
+    console.error(e);
+  }
+}
+
+const reset = () => { shown = PAGE; update(); };
+
+// ── Table ──
+function render() {
+  const hit = findPlayers($('search').value, rows.map(r => r.p));
+  const found = new Set(hit.found);
+  const pool = rows.filter(r => playsAt(r.p, state.pos)), col = state.sort, flip = state.dir === 'asc' ? 1 : -1;
+  // Places come before the search, so a man looked up by name keeps his. Names, years and the like have no best, so there Score decides.
+  const by = COLUMNS.find(c => c.key === col).asc ? 'score' : col;
+  pool.sort((a, b) => (a[by] == null) - (b[by] == null) || b[by] - a[by] || b.score - a.score).forEach((r, i) => { r.place = r[by] == null ? null : i + 1; });
+  const list = pool.filter(r => found.has(r.p)), two = twoRanks();
+  if (col !== 'score' || flip === 1) {
+    list.sort((a, b) => {
+      if (col === 'name') return flip * -lastName(b.p).localeCompare(lastName(a.p));
+      if (a[col] == null || b[col] == null) return (a[col] == null) - (b[col] == null);
+      return flip * (a[col] < b[col] ? -1 : a[col] > b[col] ? 1 : 0) || b.score - a.score;
+    });
+  }
+  $('count').textContent = `${list.length.toLocaleString('en')} player${list.length === 1 ? '' : 's'}`;
+  $('sort').value = col;
+  if (!list.length) {
+    $('main').innerHTML = `<p class="status">${hit.suggestion
+      ? `No match. Did you mean <button type="button" class="link" data-suggest="${esc(hit.suggestion.name)}">${esc(hit.suggestion.name)}</button>?`
+      : 'No players match. The list covers players with more than 5 career WAR.'}</p>`;
+    return;
+  }
+  // Phones have room for one more column: the one being sorted, or Best 7.
+  const spare = COLUMNS.find(c => c.key === col && c.extra) ? col : 'best7';
+  const cls = c => [c.cls, c.extra && c.key !== spare ? 'hide-sm' : ''].filter(Boolean).join(' ');
+  const head = columns().map(c => {
+    const sorted = c.key === col ? ` aria-sort="${state.dir === 'asc' ? 'ascending' : 'descending'}"` : '';
+    return `<th scope="col" class="${cls(c)}"${sorted}${c.title ? ` title="${c.title}"` : ''}>${c.key === 'place' ? c.label : `<button type="button" data-sort="${c.key}">${c.label}</button>`}</th>`;
+  }).join('');
+  const body = list.slice(0, shown).map((r, i) => {
+    const p = r.p, isOpen = open.has(p.id);
+    const cells = columns().filter(c => c.extra).map(c => {
+      const v = r[c.key], text = v === undefined ? '&hellip;' : num(v, c.key === 'best7' ? 1 : 0);
+      const color = c.key === 'best7' || c.key === 'padj' || v === undefined ? '' : tone(v);
+      return `<td class="${color} ${cls(c)}">${text}</td>`;
+    }).join('');
+    return `<tr data-id="${p.id}"${i % 2 ? ' class="alt"' : ''}><td class="rank">${r.place ?? '&ndash;'}</td>${two ? `<td class="rank hide-sm">${r.rank}</td>` : ''}
+<td class="l name"><button type="button" class="expander hide-sm" aria-expanded="${isOpen}" aria-label="Seasons of ${esc(p.name)}">${isOpen ? '\u25BE' : '\u25B8'}</button><a href="${playerUrl(p)}">${esc(p.name)}</a>${flags(p, state.mil)}<span class="sub">${r.pos} · ${p.years}${two ? `<span class="only-sm"> · Overall ${r.rank}</span>` : ''}</span></td>
+<td class="c hide-md">${r.pos}</td><td class="c hide-md">${p.years}</td>
+<td class="strong">${num(r.score)}</td><td class="strong">${num(r.war)}</td>${cells}</tr>${isOpen ? detailRow(p) : ''}`;
+  }).join('');
+  const more = list.length > shown ? `<button type="button" class="btn more" id="more">Show ${Math.min(PAGE, list.length - shown)} more</button>` : '';
+  $('main').innerHTML = `<table class="data ranking"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${more}`;
+}
+const lastName = p => p.name.replace(/ (Jr|Sr)\.$/, '').split(' ').pop() + ' ' + p.name;
+
+// ── Season detail under a row ──
+const detail = new Map();
+function detailRow(p) {
+  let d = detail.get(p.id);
+  if (d && p.extra) d = [...d, ...p.extra].sort((a, b) => a.year - b.year);
+  let inner = '<p class="dim">Loading seasons&hellip;</p>';
+  if (d === null) inner = '<p class="neg">Could not load these seasons.</p>';
+  if (d) {
+    inner = `<table class="data"><thead><tr><th class="c">Year</th><th class="c">Pos</th><th>WAR</th><th>Batting</th><th>Fielding</th><th>Running</th><th>Position</th><th>Pitching</th></tr></thead><tbody>${
+      d.map(s => notPlayed(s)
+        ? `<tr><td class="c">${s.year}</td><td class="c"></td><td class="strong">${num(s.war)}</td><td class="l dim" colspan="5">Estimated: in military service</td></tr>`
+        : `<tr><td class="c">${s.year}${s.home === false ? ' <span class="flag flag-jp">JPN</span>' : ''}</td><td class="c">${s.pos}</td><td class="strong">${num(s.war)}${partCredit(s)}</td>${runs(s.wraa)}${runs(s.fielding)}${runs(s.baserunning)}<td>${num(s.pos_adj, 0)}</td>${runs(s.pitch_runs)}</tr>`).join('')
+    }</tbody></table>`;
+  }
+  return `<tr class="detail"><td colspan="${columns().length}"><div>${inner}<p><a href="${playerUrl(p)}">Full page for ${esc(p.name)}</a></p></div></td></tr>`;
+}
+async function toggle(id) {
+  if (open.delete(id)) return render();
+  open.add(id);
+  if (BY_ID.get(id).unlisted) detail.set(id, []); // only seasons in Japan: nothing more to load
+  render();
+  if (!detail.get(id)) {
+    try { detail.set(id, (await getJson(`data/players/${id}.json`)).season_detail); }
+    catch (e) { detail.set(id, null); }
+    render();
+  }
+}
+
+// ── Events ──
+function toggleAdjust(on) {
+  $('adjust').hidden = !on;
+  $('adjust-btn').setAttribute('aria-expanded', on);
+}
+function setSort(key, dir) {
+  const c = COLUMNS.find(x => x.key === key);
+  state.dir = dir || (state.sort === key ? (state.dir === 'desc' ? 'asc' : 'desc') : c.asc ? 'asc' : 'desc');
+  state.sort = key;
+  shown = PAGE;
+  writeUrl();
+  render();
+}
+$('main').addEventListener('click', e => {
+  const sort = e.target.closest('[data-sort]'), suggest = e.target.closest('[data-suggest]');
+  if (sort) {
+    setSort(sort.dataset.sort);
+    document.querySelector(`[data-sort="${sort.dataset.sort}"]`).focus();
+    return;
+  }
+  if (suggest) { $('search').value = suggest.dataset.suggest; return reset(); }
+  if (e.target.id === 'more') { shown += PAGE; return render(); }
+  const tr = e.target.closest('tr[data-id]');
+  if (!tr || e.target.closest('a') || String(getSelection())) return;
+  if (isPhone()) location.href = playerUrl(BY_ID.get(tr.dataset.id));
+  else toggle(tr.dataset.id).then(() => {}, console.error);
+});
+$('search').addEventListener('input', debounce(() => { shown = PAGE; writeUrl(); if (rows.length) render(); }, 120));
+$('from').addEventListener('input', debounce(reset, 350));
+$('to').addEventListener('input', debounce(reset, 350));
+$('sort').addEventListener('change', e => setSort(e.target.value, 'desc'));
+$('adjust-btn').addEventListener('click', () => toggleAdjust($('adjust').hidden));
+$('peak').addEventListener('input', e => { state.peak = Number(e.target.value); update(); });
+for (const k of SWITCHES) $(k).addEventListener('change', e => { state[k] = e.target.checked; reset(); });
+$('reset').addEventListener('click', () => {
+  Object.assign(state, { peak: 3, nlb: true, mil: true, old: true, japan: false });
+  $('peak').value = 3;
+  for (const k of SWITCHES) $(k).checked = DEFAULTS[k];
+  reset();
+  $('adjust-btn').focus();
+});
+
+$('jp-note').innerHTML = JAPAN_NOTE;
+readUrl();
+loadPlayers().then(() => {
+  $('from').max = $('to').max = LAST_YEAR;
+  return update();
+}).then(loadSeasons).catch(e => {
+  console.error(e);
+  if (!PLAYERS.length) $('main').innerHTML = '<p class="status err">Could not load the rankings. Check your connection and reload the page.</p>';
+});
+</script>
+</body>
+</html>

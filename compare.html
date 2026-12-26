@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compare baseball greats: sWAR</title>
+<meta name="description" content="Put any two to four players in baseball history side by side: career value, best seasons, and value at every age.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="sWAR">
+<meta property="og:title" content="Compare baseball greats: sWAR">
+<meta property="og:description" content="Put any two to four players in baseball history side by side: career value, best seasons, and value at every age.">
+<meta property="og:url" content="https://slisenberger.github.io/swar/compare.html">
+<meta property="og:image" content="https://slisenberger.github.io/swar/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="data/rankings.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="site.css">
+<style>
+.verdict { font-size: 18px; line-height: 1.4; color: var(--text-bright); margin-bottom: 16px; text-wrap: balance; }
+.versus { max-width: 820px; }
+.versus thead th { height: auto; padding: 8px; white-space: normal; vertical-align: bottom; }
+.versus thead a { color: var(--text-bright); }
+.versus .win { color: var(--accent); }
+.versus td.l { white-space: normal; }
+.examples { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 760px) { .versus thead th, .versus td { padding: 8px 5px; } .versus thead .dim { font-size: 11px; } .versus { font-size: 12.5px; } }
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Site">
+  <a href="explorer.html" class="brand">sWAR</a>
+  <a href="explorer.html">Rankings</a>
+  <a href="leaderboards.html">Leaders</a>
+  <a href="compare.html" aria-current="page">Compare</a>
+  <a href="methodology.html">Method</a>
+</nav>
+<header class="head"><h1>Compare players</h1><p>Pick two to four players from any era.</p></header>
+<div class="controls">
+  <div class="group"><label for="search">Add</label><span class="picker"><input type="text" id="search" placeholder="Player name"></span></div>
+  <div class="group" id="chips"></div>
+  <div class="group"><label><input type="checkbox" id="japan"> Seasons in Japan</label></div>
+  <button type="button" class="btn" id="share" hidden>Share link</button>
+  <span class="count" id="note" aria-live="polite"></span>
+</div>
+<main class="wrap" id="main"><p class="status">Loading players&hellip;</p></main>
+
+<script src="site.js"></script>
+<script>
+const COLORS = ['#58a6ff', '#3fb950', '#e3933a', '#bc8cff'];
+const MAX = 4;
+const EXAMPLES = [
+  ['ruthba01', 'mayswi01', 'charlos99'],
+  ['clemero02', 'johnswa01', 'maddugr01'],
+  ['gibsojo99', 'benchjo01'],
+  ['npb_81383808', 'aaronha01'], // only with seasons in Japan
+];
+let chosen = [];
+
+const ROWS = [
+  { label: 'Score', v: p => p.score, title: 'Career WAR with extra weight on the best seasons' },
+  { label: 'WAR', v: p => p.career_war, title: 'Wins above replacement' },
+  { label: 'Best season', v: p => p.best_season },
+  { label: 'Best 3 seasons', v: p => p.apex3 },
+  { label: 'Best 7 seasons', v: p => p.prime7 },
+  { group: 'Runs above average' },
+  { label: 'Batting', v: p => p.career_bat_runs, run: true },
+  { label: 'Fielding', v: p => p.career_field_runs, run: true },
+  { label: 'of which framing', v: p => p.primary_pos === 'C' && !p.is_nlb ? p.career_framing_runs : null, run: true, when: p => p.primary_pos === 'C' && !p.is_nlb },
+  { label: 'Running', v: p => p.career_br_runs, run: true },
+  { label: 'Position', v: p => p.career_pos_adj, run: true, title: 'Credit for a harder position, or charge for an easier one' },
+  { label: 'Pitching', v: p => p.career_pitch_runs, run: true, when: p => p.is_pitcher || p.two_way },
+];
+
+function readUrl() {
+  const ids = (new URLSearchParams(location.search).get('players') || '').split(',');
+  chosen = [...new Set(ids)].map(id => BY_ID.get(id)).filter(Boolean).slice(0, MAX);
+}
+function set(list) {
+  chosen = list;
+  history.pushState(null, '', withJapan(list.length ? '?players=' + list.map(p => p.id).join(',') : location.pathname));
+  render();
+}
+
+function verdict() {
+  const [a, b] = [...chosen].sort((x, y) => x.rank - y.rank);
+  const lead = (f, d) => f(a) - f(b) > d ? 'more' : f(b) - f(a) > d ? 'less' : 'the same';
+  const career = lead(p => p.career_war, 1), peak = lead(p => p.prime7, 1);
+  let why;
+  if (career === peak) why = career === 'more' ? 'with more career value and better best seasons' : career === 'less' ? 'on the strength of a few top seasons' : 'and there is almost nothing in it';
+  else if (career === 'more') why = peak === 'less' ? 'on career value, though ' + b.name + ' had the better best seasons' : 'on career value, with best seasons about even';
+  else if (peak === 'more') why = career === 'less' ? 'on the best seasons, though ' + b.name + ' had more career value' : 'on the best seasons, with career value about even';
+  else why = career === 'less' ? 'on the very best seasons, though ' + b.name + ' had more career value' : 'on the very best seasons';
+  return `${esc(a.name)} ${chosen.length > 2 ? 'ranks highest' : 'ranks higher'}, at #${a.rank} to #${b.rank} for ${esc(b.name)}, ${esc(why)}.`;
+}
+
+function render() {
+  $('chips').innerHTML = chosen.map((p, i) => `<button type="button" class="btn" data-remove="${p.id}" aria-label="Remove ${esc(p.name)}"><span class="swatch" style="background:${COLORS[i]}"></span>${esc(p.name)} &times;</button>`).join('');
+  $('share').hidden = chosen.length < 2;
+  $('search').disabled = chosen.length >= MAX;
+  $('search').placeholder = chosen.length >= MAX ? 'Four is the limit' : 'Player name';
+  $('note').textContent = '';
+  if (chosen.length < 2) {
+    const names = EXAMPLES.map(ids => ids.map(id => BY_ID.get(id)).filter(Boolean)).filter(x => x.length > 1);
+    $('main').innerHTML = `<h2>${chosen.length ? 'Add another player, or try one of these' : 'Try one of these'}</h2><p class="examples">${
+      names.map(x => `<a class="btn" href="${withJapan(`?players=${x.map(p => p.id).join(',')}`)}">${x.map(p => esc(p.name)).join(' vs ')}</a>`).join(' ')}</p>`;
+    return;
+  }
+  const rows = ROWS.filter(r => !r.when || chosen.some(r.when)).map(r => {
+    if (r.group) return `<tr><th class="l" colspan="${chosen.length + 1}">${r.group}</th></tr>`;
+    const vals = chosen.map(r.v), best = Math.max(...vals.filter(v => v != null));
+    return `<tr><td class="l"${r.title ? ` title="${r.title}"` : ''}>${r.label}</td>${vals.map(v => `<td class="${v != null && v === best ? 'strong win' : ''}">${num(v, r.run ? 0 : 1)}</td>`).join('')}</tr>`;
+  }).join('');
+  $('main').innerHTML = `<p class="verdict">${verdict()}</p>
+<div class="scroll"><table class="data versus"><thead><tr><th></th>${chosen.map((p, i) => `<th scope="col"><span class="swatch" style="background:${COLORS[i]}"></span><a href="${playerUrl(p)}">${esc(p.name)}</a><br><span class="dim">#${p.rank} · ${posLabel(p)} · ${p.years}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+<h2>WAR ${byAge() ? 'at each age' : 'in each season of the career'}</h2>
+<div class="chart"><canvas id="ages" role="img" aria-label="WAR by ${byAge() ? 'age' : 'season'} for ${esc(chosen.map(p => p.name).join(', '))}"></canvas><div class="tip" id="tip"></div></div>`;
+  loadSeasons().then(drawAges).catch(e => { console.error(e); $('note').textContent = 'The age chart could not load.'; });
+}
+
+// ── WAR by age, or by season of the career when a birth year is missing ──
+const byAge = () => chosen.every(p => p.birth_year);
+function drawAges() {
+  const canvas = $('ages');
+  if (!canvas) return;
+  const H = 280, pad = { l: 34, r: 12, t: 12, b: 34 };
+  const label = byAge() ? 'Age' : 'Season';
+  const lines = chosen.map(p => p.seasons.map((s, i) => ({ age: byAge() ? s.year - p.birth_year : i + 1, war: s.war })));
+  const all = lines.flat();
+  const a0 = Math.min(...all.map(d => d.age)), a1 = Math.max(...all.map(d => d.age), a0 + 1);
+  const w0 = Math.min(0, ...all.map(d => d.war)), w1 = Math.max(...all.map(d => d.war)) * 1.05;
+  let X;
+  function draw(hover) {
+    const { ctx, width } = openCanvas(canvas, H);
+    X = a => pad.l + (a - a0) / (a1 - a0) * (width - pad.l - pad.r);
+    const Y = w => H - pad.b - (w - w0) / (w1 - w0) * (H - pad.t - pad.b);
+    ctx.fillStyle = '#9aa4af';
+    ctx.textAlign = 'right';
+    const step = niceStep(w1 - w0, 6);
+    for (let v = Math.ceil(w0 / step) * step; v <= w1; v += step) {
+      ctx.fillText(v, pad.l - 6, Y(v) + 4);
+      ctx.strokeStyle = v === 0 ? '#4d5561' : '#21262d';
+      ctx.beginPath(); ctx.moveTo(pad.l, Y(v)); ctx.lineTo(width - pad.r, Y(v)); ctx.stroke();
+    }
+    ctx.textAlign = 'center';
+    const every = Math.ceil((a1 - a0) / (width / 45));
+    for (let a = a0; a <= a1; a += every) ctx.fillText(a, X(a), H - pad.b + 16);
+    ctx.fillText(label, width / 2, H - 4);
+    if (hover != null) {
+      ctx.strokeStyle = '#4d5561';
+      ctx.beginPath(); ctx.moveTo(X(hover), pad.t); ctx.lineTo(X(hover), H - pad.b); ctx.stroke();
+    }
+    lines.forEach((line, i) => {
+      ctx.strokeStyle = ctx.fillStyle = COLORS[i];
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      line.forEach((d, j) => ctx[j ? 'lineTo' : 'moveTo'](X(d.age), Y(d.war)));
+      ctx.stroke();
+      for (const d of line) { ctx.beginPath(); ctx.arc(X(d.age), Y(d.war), d.age === hover ? 5 : 2.5, 0, 7); ctx.fill(); }
+      ctx.lineWidth = 1;
+    });
+  }
+  draw();
+  const tip = $('tip');
+  canvas.onpointermove = e => {
+    const x = e.offsetX, age = Math.round(a0 + (x - X(a0)) / (X(a1) - X(a0)) * (a1 - a0));
+    const at = lines.map((line, i) => ({ i, d: line.find(d => d.age === age) })).filter(o => o.d);
+    if (!at.length) return canvas.onpointerleave();
+    draw(age);
+    tip.innerHTML = `<b>${label} ${age}</b>` + at.map(o => `<br><span class="swatch" style="background:${COLORS[o.i]}"></span>${esc(chosen[o.i].name)} ${num(o.d.war)}`).join('');
+    tip.style.display = 'block';
+    tip.style.top = '10px';
+    tip.style.left = (X(age) + tip.offsetWidth + 14 > canvas.clientWidth ? X(age) - tip.offsetWidth - 12 : X(age) + 12) + 'px';
+  };
+  canvas.onpointerleave = () => { tip.style.display = 'none'; draw(); };
+}
+addEventListener('resize', debounce(() => { if (chosen.length > 1) loadSeasons().then(drawAges); }, 150));
+
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('[data-remove]');
+  if (b) { set(chosen.filter(p => p.id !== b.dataset.remove)); $('search').focus(); }
+});
+$('share').addEventListener('click', async () => {
+  const names = chosen.map(p => p.name).join(' vs ');
+  try {
+    if (isPhone() && navigator.share) return await navigator.share({ title: names, url: location.href });
+    await navigator.clipboard.writeText(location.href);
+    $('note').textContent = 'Link copied';
+  } catch (e) {
+    if (e.name !== 'AbortError') $('note').textContent = 'Copy the address bar to share this page';
+  }
+});
+addEventListener('popstate', () => { readUrl(); render(); });
+$('japan').checked = japan;
+$('japan').addEventListener('change', e => reloadWithJapan(e.target.checked));
+if (japan) noteBar(JAPAN_NOTE);
+loadPlayers().then(() => {
+  attachPicker($('search'), p => set([...chosen, p]), p => chosen.includes(p));
+  readUrl();
+  render();
+}).catch(e => {
+  console.error(e);
+  $('main').innerHTML = '<p class="status err">Could not load the players. Check your connection and reload the page.</p>';
+});
+</script>
+</body>
+</html>

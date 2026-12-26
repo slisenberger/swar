@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sWAR leaders: the best seasons and skills in baseball history</title>
+<meta name="description" content="The best single seasons ever, and the career leaders in throwing, base stealing, framing and more. Filter by years or position.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="sWAR">
+<meta property="og:title" content="sWAR leaders: the best seasons and skills in baseball history">
+<meta property="og:description" content="The best single seasons ever, and the career leaders in throwing, base stealing, framing and more. Filter by years or position.">
+<meta property="og:url" content="https://slisenberger.github.io/swar/leaderboards.html">
+<meta property="og:image" content="https://slisenberger.github.io/swar/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="data/rankings.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="site.css">
+<style>.list main > .data { max-width: 860px; }</style>
+</head>
+<body class="list">
+<nav class="nav" aria-label="Site">
+  <a href="explorer.html" class="brand">sWAR</a>
+  <a href="explorer.html">Rankings</a>
+  <a href="leaderboards.html" aria-current="page">Leaders</a>
+  <a href="compare.html">Compare</a>
+  <a href="methodology.html">Method</a>
+</nav>
+<header class="head">
+  <h1 id="title">Leaders</h1>
+  <p id="about"></p>
+</header>
+<div class="controls">
+  <div class="group" id="views" role="group" aria-label="Seasons or careers"></div>
+  <div class="group" id="positions" role="group" aria-label="Position"></div>
+  <div class="group"><span class="lbl">Years</span>
+    <input type="number" id="from" aria-label="From year" placeholder="From" min="1871">
+    <span aria-hidden="true">&ndash;</span>
+    <input type="number" id="to" aria-label="To year" placeholder="To" min="1871"></div>
+  <div class="group"><label><input type="checkbox" id="japan"> Seasons in Japan</label></div>
+</div>
+<div class="controls"><div class="group hide-sm" id="stats" role="group" aria-label="Statistic"></div><div class="group only-sm"><label for="stat">Statistic</label><select id="stat"></select></div></div>
+<main id="main" aria-live="polite"><p class="status">Loading&hellip;</p></main>
+
+<script src="site.js"></script>
+<script>
+// field: name in the season files; career: name in rankings.json
+const SKILLS = {
+  arm: { label: 'Outfield arm', field: 'fld_arm', career: 'career_fld_arm', about: 'Runs saved by outfielders because runners did not try to advance. Play-by-play seasons only.' },
+  catch: { label: 'Catcher throwing', field: 'fld_catch', career: 'career_fld_catch', about: 'Runs saved by catchers on steals, passed balls and pickoffs, after taking out the part that follows their pitchers. Play-by-play seasons only.' },
+  framing: { label: 'Catcher framing', field: 'framing', career: 'career_framing_runs', about: 'Runs from turning borderline pitches into strikes. Measured for 2008-2024, estimated for other years. Already counted in fielding.' },
+  steals: { label: 'Stealing', field: 'br_sbcs', career: 'career_br_sbcs', about: 'Runs from stolen bases, less the cost of being caught. For 1886–1909 times caught are unknown, so it is steals above the league rate.' },
+  bases: { label: 'Extra bases', field: 'br_adv', career: 'career_br_adv', about: 'Runs from taking extra bases on hits and outs. Before 1910, estimated from runs scored and triples.' },
+  dp: { label: 'Avoiding double plays', field: 'br_gidp', career: 'career_br_gidp', about: 'Runs from grounding into fewer double plays than average.' },
+  fip: { label: 'Strikeouts, walks, homers (FIP)', field: 'pit_fip', career: 'career_pit_fip', about: 'Runs a pitcher saved through strikeouts, walks, hit batters and home runs allowed. From 1901; not available for the Negro Leagues.' },
+  contact: { label: 'Where balls were hit (spray)', field: 'pit_contact', career: 'career_pit_contact', about: 'Runs a pitcher saved through where balls in play were hit, whoever fielded them. From 1910; before 1988 the location of most hits is estimated. Not available for the Negro Leagues.' },
+  pickoffs: { label: 'Pickoffs', field: 'pit_pickoff', career: 'career_pit_pickoff', about: 'Runs a pitcher saved by picking off runners, compared with average.' },
+  running: { label: 'Holding runners', field: 'pit_running', career: 'career_pit_running', about: 'Runs a pitcher saved on steals and passed balls: the part that follows him from catcher to catcher. Play-by-play seasons only.' },
+  wild: { label: 'Few wild pitches', field: 'pit_wild', career: 'career_pit_wild', about: 'Runs a pitcher saved by throwing fewer wild pitches than average. From 1901.' },
+};
+const STATS = {
+  season: {
+    war: { label: 'WAR', field: 'war', wins: true, about: 'The best single seasons, by wins above replacement.' },
+    bat: { label: 'Batting', field: 'wraa', about: 'Runs above an average hitter, in one season.' },
+    fld: { label: 'Fielding', field: 'fielding', about: 'Runs above an average fielder, in one season. Seasons without play-by-play are estimates.' },
+    run: { label: 'Running', field: 'baserunning', about: 'Baserunning runs above average, in one season.' },
+    pit: { label: 'Pitching', field: 'pitch_runs', about: 'Runs above an average pitcher, in one season. This is before innings are scaled, so the 1870s and 1880s, when pitchers threw 600 innings, lead.' },
+    ...SKILLS,
+  },
+  career: {
+    best3: { label: 'Best 3 seasons', career: 'apex3', best: 3, wins: true, about: 'WAR in the three best seasons, whether or not they were in a row.' },
+    best7: { label: 'Best 7 seasons', career: 'prime7', best: 7, wins: true, about: 'WAR in the seven best seasons, whether or not they were in a row.' },
+    best11: { label: 'Best 11 seasons', career: 'era11', best: 11, wins: true, about: 'WAR in the eleven best seasons, whether or not they were in a row.' },
+    bat: { label: 'Batting', field: 'wraa', career: 'career_bat_runs', about: 'Runs above an average hitter, over a career.' },
+    fld: { label: 'Fielding', field: 'fielding', career: 'career_field_runs', about: 'Runs above an average fielder at the same position, over a career. Catchers include framing. Seasons without play-by-play are estimates.' },
+    run: { label: 'Running', field: 'baserunning', career: 'career_br_runs', about: 'Baserunning runs above average, over a career.' },
+    pit: { label: 'Pitching', field: 'pitch_runs', career: 'career_pitch_runs', about: 'Runs above an average pitcher, over a career. This is before innings are scaled, so men who threw the most innings lead.' },
+    ...SKILLS,
+  },
+};
+const PITCHING = new Set(['pit', 'fip', 'contact', 'pickoffs', 'running', 'wild']);
+const SHOW = 100;
+const PITCHING_WAR = {
+  season: 'The best single seasons on the mound. Only WAR from pitching counts, not hitting or fielding.',
+  career: 'WAR from pitching in his best seasons, whether or not they were in a row. Hitting, fielding and military service are left out.',
+};
+let view, stat, pos, shown, turn = 0;
+
+function readUrl() {
+  const q = new URLSearchParams(location.search);
+  view = q.get('view') === 'career' ? 'career' : 'season';
+  stat = STATS[view][q.get('stat')] ? q.get('stat') : Object.keys(STATS[view])[0];
+  pos = POSITIONS.includes(q.get('pos')) ? q.get('pos') : 'All';
+  $('from').value = q.get('from') || '';
+  $('to').value = q.get('to') || '';
+}
+// Each choice is a history entry, so Back returns to the previous list.
+function go() {
+  const q = new URLSearchParams({ view, stat });
+  if (pos !== 'All') q.set('pos', pos);
+  if ($('from').value) q.set('from', $('from').value);
+  if ($('to').value) q.set('to', $('to').value);
+  if (japan) q.set('japan', '1');
+  if ('?' + q !== location.search) history.pushState(null, '', '?' + q);
+  update();
+}
+
+// The year files leave out seasons in Japan. Single skills are not known for them.
+const abroad = (s, span) => PLAYERS.flatMap(p => (p.extra || [])
+  .filter(x => x[s.field] && (!span || (x.year >= span.from && x.year <= span.to)))
+  .map(x => ({ p, year: x.year, value: x[s.field], japan: x.home === false })));
+
+// Rows are { p, value, year?, japan? }, best first.
+async function collect(s, span) {
+  const inSpan = x => !span || (x.year >= span.from && x.year <= span.to);
+  if (pos === 'P' && s.wins) {
+    // Pitchers are ranked by their pitching alone, so Babe Ruth's years as a hitter stay out.
+    const [pitching] = await Promise.all([loadPitching(), loadSeasons()]);
+    const seasons = p => [...(pitching.get(p.id) || []), ...(p.extra || []).filter(x => x.war_pitch).map(x => ({ year: x.year, war: x.war_pitch, japan: x.home === false }))].filter(inSpan);
+    if (view === 'season') return PLAYERS.flatMap(p => seasons(p).map(x => ({ p, year: x.year, value: x.war, japan: x.japan })));
+    return PLAYERS.map(p => ({ p, value: seasons(p).map(x => x.war).sort((a, b) => b - a).slice(0, s.best).reduce((a, b) => a + b, 0) }));
+  }
+  // Over a career, hitting and fielding lists of pitchers hold only men who were mainly pitchers.
+  const ok = p => p && playsAt(p, pos) && (pos !== 'P' || view === 'season' || PITCHING.has(stat) || p.is_pitcher);
+  if (view === 'career') {
+    if (!span) return PLAYERS.filter(ok).map(p => ({ p, value: p[s.career] }));
+    if (s.best) {
+      await loadSeasons();
+      return PLAYERS.filter(ok).map(p => {
+        const wars = p.seasons.filter(x => x.year >= span.from && x.year <= span.to).map(x => x.war).sort((a, b) => b - a);
+        return { p, value: wars.length ? wars.slice(0, s.best).reduce((a, b) => a + b, 0) : null };
+      });
+    }
+    const totals = new Map([...sumSpan(await loadSpan(span.from, span.to))].map(([id, sums]) => [id, sums[s.field]]));
+    for (const r of abroad(s, span)) totals.set(r.p.id, (totals.get(r.p.id) || 0) + r.value);
+    return [...totals].map(([id, value]) => ({ p: BY_ID.get(id), value })).filter(r => ok(r.p));
+  }
+  if (stat === 'war') {
+    await loadSeasons();
+    return PLAYERS.filter(ok).flatMap(p => p.seasons
+      .filter(x => !notPlayed(x) && (!span || (x.year >= span.from && x.year <= span.to)))
+      .map(x => ({ p, year: x.year, value: x.war - x.credit, japan: x.home === false })));
+  }
+  await loadSeasons();
+  if (!span && pos === 'All') {
+    return (await getJson('data/season_leaders.json'))[s.field].map(([id, year, value]) => ({ p: BY_ID.get(id), year, value })).concat(abroad(s, span)).filter(r => ok(r.p));
+  }
+  let asPitcher = () => true;
+  if (pos === 'P' && !PITCHING.has(stat)) {
+    const pitching = await loadPitching();
+    asPitcher = r => r.japan ? r.p.is_pitcher : pitching.get(r.p.id)?.some(x => x.main && x.year === r.year);
+  }
+  const files = await loadSpan(span ? span.from : FIRST_YEAR, span ? span.to : LAST_YEAR);
+  return files.flatMap(([year, rows]) => Object.entries(rows).map(([id, r]) => ({ p: BY_ID.get(id), year, value: r[s.field] }))).concat(abroad(s, span)).filter(r => ok(r.p) && asPitcher(r));
+}
+
+async function update() {
+  const mine = ++turn, span = yearRange(), s = STATS[view][stat];
+  shown = SHOW;
+  pills($('views'), [['season', 'Single seasons'], ['career', 'Careers']], view, v => {
+    view = v;
+    if (!STATS[view][stat]) stat = Object.keys(STATS[view])[0];
+    go();
+  });
+  pills($('positions'), POSITIONS, pos, v => { pos = v; go(); });
+  pills($('stats'), Object.entries(STATS[view]).map(([k, x]) => [k, x.label]), stat, v => { stat = v; go(); });
+  $('stat').innerHTML = Object.entries(STATS[view]).map(([k, x]) => `<option value="${k}"${k === stat ? ' selected' : ''}>${x.label}</option>`).join('');
+  const when = span ? `, ${spanText(span)}` : ' of all time';
+  const title = view === 'season' ? (stat === 'war' ? `Best ${pos === 'P' ? 'pitching' : 'single'} seasons${when}` : `${s.label}: best single seasons${when}`) : `${s.label}: career leaders${when}`;
+  $('title').textContent = title;
+  $('about').textContent = (pos === 'P' && s.wins ? PITCHING_WAR[view] : s.about) + (japan && SKILLS[stat] ? ' Not known for seasons in Japan.' : '');
+  $('main').innerHTML = '<p class="status">Loading&hellip;</p>';
+  try {
+    // Zero means the skill was not measured or never came up.
+    const rows = (await collect(s, span)).filter(r => r.value != null && r.value > 0).sort((a, b) => b.value - a.value);
+    if (mine === turn) render(rows, s);
+  } catch (e) {
+    console.error(e);
+    if (mine === turn) $('main').innerHTML = '<p class="status err">Could not load the data. Check your connection and reload the page.</p>';
+  }
+}
+
+function render(rows, s) {
+  if (!rows.length) { $('main').innerHTML = '<p class="status">Nothing was measured for that choice.</p>'; return; }
+  const season = view === 'season';
+  const extra = season ? (stat === 'war' && pos !== 'P' ? '' : `<th>${stat === 'war' ? 'All WAR' : 'WAR'}</th>`) : '<th>Career WAR</th>';
+  $('main').innerHTML = `<table class="data"><thead><tr><th class="rank">#</th><th class="l">Player</th>${season ? '<th>Year</th>' : '<th class="c hide-sm">Years</th>'}<th class="c hide-sm">Pos</th><th>${s.wins ? (pos === 'P' ? 'Pitching' : 'WAR') : 'Runs'}</th>${extra}</tr></thead><tbody>${
+    rows.slice(0, shown).map((r, i) => {
+      const war = season ? r.p.seasons.find(x => x.year === r.year)?.war : r.p.career_war;
+      return `<tr><td class="rank">${i + 1}</td><td class="l name"><a href="${playerUrl(r.p)}">${esc(r.p.name)}</a>${flags(season ? { ...r.p, japan: false } : r.p)}</td>${
+        season ? `<td>${r.japan ? '<span class="flag flag-jp">JPN</span> ' : ''}${r.year}</td>` : `<td class="c hide-sm">${r.p.years}</td>`}<td class="c hide-sm">${posLabel(r.p)}</td><td class="strong">${num(r.value)}</td>${
+        extra ? `<td>${num(war)}</td>` : ''}</tr>`;
+    }).join('')}</tbody></table>${rows.length > shown ? '<button type="button" class="btn more" id="more">Show more</button>' : ''}`;
+  if ($('more')) $('more').onclick = () => { shown += SHOW; render(rows, s); };
+}
+
+$('stat').addEventListener('change', e => { stat = e.target.value; go(); });
+for (const id of ['from', 'to']) $(id).addEventListener('input', debounce(go, 400));
+addEventListener('popstate', () => { readUrl(); update(); });
+$('japan').checked = japan;
+$('japan').addEventListener('change', e => reloadWithJapan(e.target.checked));
+if (japan) noteBar(JAPAN_NOTE);
+readUrl();
+loadPlayers().then(() => { $('from').max = $('to').max = LAST_YEAR; return update(); }).catch(e => {
+  console.error(e);
+  $('main').innerHTML = '<p class="status err">Could not load the data. Check your connection and reload the page.</p>';
+});
+</script>
+</body>
+</html>

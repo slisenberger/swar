@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="/swar/">
+<title>Page not found: sWAR</title>
+<meta name="description" content="The greatest baseball players of all time, ranked.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="sWAR">
+<meta property="og:title" content="Page not found: sWAR">
+<meta property="og:description" content="The greatest baseball players of all time, ranked.">
+<meta property="og:url" content="https://slisenberger.github.io/swar/">
+<meta property="og:image" content="https://slisenberger.github.io/swar/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<nav class="nav" aria-label="Site">
+  <a href="explorer.html" class="brand">sWAR</a>
+  <a href="explorer.html">Rankings</a>
+  <a href="leaderboards.html">Leaders</a>
+  <a href="compare.html">Compare</a>
+  <a href="methodology.html">Method</a>
+</nav>
+<main class="wrap">
+  <h2>That page does not exist</h2>
+  <p style="margin-bottom:14px">Find a player, or go to the <a href="explorer.html">rankings</a>.</p>
+  <span class="picker" style="display:inline-block"><label class="sr-only" for="search">Find a player</label><input type="text" id="search" placeholder="Player name"></span>
+</main>
+<script src="site.js"></script>
+<script>
+loadPlayers().then(() => attachPicker($('search'), p => { location.href = playerUrl(p); })).catch(e => console.error(e));
+</script>
+</body>
+</html>

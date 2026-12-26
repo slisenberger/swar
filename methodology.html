@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How sWAR works</title>
+<meta name="description" content="What the numbers on the site mean, how each one is calculated, and where the data comes from.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="sWAR">
+<meta property="og:title" content="How sWAR works">
+<meta property="og:description" content="What the numbers on the site mean, how each one is calculated, and where the data comes from.">
+<meta property="og:url" content="https://slisenberger.github.io/swar/methodology.html">
+<meta property="og:image" content="https://slisenberger.github.io/swar/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<style>
+.prose { max-width: 760px; font-size: 15px; line-height: 1.6; }
+.prose p, .prose ol { margin-bottom: 12px; }
+.prose ol { padding-left: 22px; }
+.prose li { margin-bottom: 8px; }
+.prose b { color: var(--text-bright); font-weight: 600; }
+.prose dt { font-weight: 600; color: var(--text-bright); margin-top: 12px; }
+.prose h3 { font-size: 15px; color: var(--text-bright); margin: 20px 0 6px; }
+.prose table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.4; margin-bottom: 12px; }
+.prose th { text-align: left; color: var(--text-muted); font-weight: 600; }
+.prose th, .prose td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--border-light); vertical-align: top; }
+.prose td:first-child { color: var(--text-bright); font-weight: 600; }
+.prose ul { padding-left: 22px; margin-bottom: 12px; }
+.prose .scroll table { min-width: 620px; }
+.prose dd .formula { margin: 8px 0 0; }
+.formula { font: 14px var(--font-mono); background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: 4px; padding: 10px 14px; margin-bottom: 12px; overflow-x: auto; }
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Site">
+  <a href="explorer.html" class="brand">sWAR</a>
+  <a href="explorer.html">Rankings</a>
+  <a href="leaderboards.html">Leaders</a>
+  <a href="compare.html">Compare</a>
+  <a href="methodology.html" aria-current="page">Method</a>
+</nav>
+<header class="head"><h1>How it works</h1><p>What the numbers mean, how each one is calculated, and where the data comes from.</p></header>
+<main class="wrap prose">
+<h2>What you're looking at</h2>
+<dl>
+<dt>WAR (wins above replacement)</dt><dd>How many more games a team would win with this player than with a replacement: someone any club could call up from the minors for almost nothing.</dd>
+<dt>Score</dt><dd>Career WAR with extra weight on a player's best seasons. Score sets the order of the list. The best season counts four times, the fifth about 2.3 times, the tenth 1.5 times, and the twentieth about once, so a great peak beats the same total spread thinly.
+<div class="formula">Score = &sum; WAR<sub>i</sub> &times; (1 + 3 &times; e<sup>&minus;i/5</sup>), with i = 0 for the best season</div></dd>
+<dt>Batting, Fielding, Running, Position, Pitching</dt><dd>The parts of WAR, in runs compared with an average player in the same league and year. About ten runs make one win.</dd>
+</dl>
+<p style="margin-top:12px">The list covers everyone with more than 5 career WAR. <b>Adjust</b> on the <a href="explorer.html">rankings</a> changes how much the best seasons count.</p>
+
+<h2>How a season becomes WAR</h2>
+<ol>
+<li><b>Count the runs.</b> Everything a player did at bat, on the bases, in the field and on the mound is given a value in runs.</li>
+<li><b>Compare with average.</b> Take away what an average player in the same league and year would have done with the same playing time.</li>
+<li><b>Move from average to replacement.</b> An average player is well worth having, so playing time earns credit: about 18 runs for a full season at bat, and about 19 for 200 innings. This assumes a team of replacements would win 29.4% of its games.</li>
+<li><b>Adjust for the league and for innings.</b> Easier leagues carry a cost, and starters' innings are put on one scale. Both are explained below.</li>
+<li><b>Turn runs into wins.</b> A win took about 8 runs in 1968 and 11 in 1930, because runs are worth less when everyone scores.</li>
+</ol>
+<p id="example"></p>
+
+<h2>Where each number comes from</h2>
+
+<h3>Batting</h3>
+<p>Each single, walk, home run and out has a value in runs. It comes from play-by-play: how many runs teams went on to score, on average, before and after that event. The values are worked out for each season, so a home run in 1908 is priced by 1908 scoring. A hitter's total is compared with the league's average hitter, and the effect of his home park is taken off. Reaching on an error counts too. Pitchers at bat are compared with other pitchers.</p>
+<p>Before 1910 there is no play-by-play, so the values come from a simulated inning that uses each year's rates of hits, walks and outs.</p>
+
+<h3>Fielding</h3>
+<p><b>From 1910</b> it is built from play-by-play. The fielder who makes an out is credited with the runs it saved. When a ball falls for a hit, the cost goes to the fielders whose area it landed in. Errors go to whoever made them. The total is compared with an average fielder at the same position. Outfielders also gain when runners don't dare take an extra base, and catchers from steals and passed balls. Park effects are taken out by comparing how both teams fielded there and elsewhere.</p>
+<p>Scorers have recorded where hits landed since 1988. For earlier hits the area is estimated from the kind of hit, who picked the ball up and which side the batter hit from.</p>
+<p><b>Before 1910</b> it comes from box scores: putouts, assists, errors and double plays, plus how many runs the club allowed. The formula was learned from 1910&ndash;49, when box scores and play-by-play both exist.</p>
+
+<h3 id="framing-method">Catcher framing</h3>
+<p>Framing is catching a borderline pitch so that it is called a strike. It is part of a catcher's fielding. Pitch tracking measures it directly for 2008&ndash;2024, and those figures come from FanGraphs.</p>
+<p><b>For other years it is estimated.</b> A good framer's pitchers get more strikeouts and fewer walks with him than with other catchers. So each pitcher's strikeouts, walks and wild pitches with this catcher are compared with the same pitcher's results with everyone else who caught him that season. A model that learned from 2008&ndash;2024 turns those differences, and the catcher's overall results, into framing runs. From 1988 the records also show which pitches were called strikes, and the model uses that too. <span id="framing"></span></p>
+<p>Whatever a catcher's framing gave his pitchers is taken back from them, so nobody is paid twice.</p>
+
+<h3>Running</h3>
+<p>Steals and times caught, extra bases taken on hits and outs, and double plays avoided. Each is valued by how much it changed the runs a team could expect, compared with what the average runner did in the same spot. Before 1910 there is no play-by-play, so running is estimated from three signs of it in the season totals: how often a man stole, how often he scored once he was on base (home runs left out), and how many of his long hits were triples rather than doubles. Good runners do all three more than their league. Before 1886 steals are left out, because they were not recorded, or only by some clubs.</p>
+
+<h3>Position</h3>
+<p>Some positions are harder to play, so a player gets credit for where he played, by innings. For a full season it is roughly +14 runs for a catcher, +8 for a shortstop, +3 at second base, third base and in center field, &minus;7 in left and right field, &minus;12 at first base and &minus;17 for a designated hitter. The gaps are wider in years when more balls were put in play.</p>
+
+<h3>Pitching</h3>
+<p>Pitchers are rated on what they control: whether the ball is hit, and where it goes. What happens after that belongs to the fielders. There are two main parts, and each pitcher's page shows both:</p>
+<ul>
+<li><b>FIP runs:</b> strikeouts, walks, hit batters and home runs, each at its run value for that season, compared with the league and adjusted for the park. From 1901.</li>
+<li><b>Spray runs:</b> the field is divided into areas, and balls hit to some areas cost more than others on average. A pitcher is credited for getting balls hit to the cheap ones, whether or not the play was made. From 1910; most locations before 1988 are estimated.</li>
+</ul>
+<p>Wild pitches, pickoffs and holding runners are added. Steals and passed balls are shared: the part that follows a pitcher from catcher to catcher is his, and the catcher keeps the rest.</p>
+<p><b>Before 1901 and in the Negro Leagues</b> the records don't support that split, so pitchers are rated on the runs they allowed. Before 1901 the credit given to their fielders is taken off.</p>
+
+<h3 id="early">Starters' innings</h3>
+<p>A top starter threw 600 innings in the 1880s and throws about 200 now. To compare them, each starter's innings are measured against the other leading starters of his year, then moved to the same place on the scale of 1975&ndash;85. It works in both directions: Charley Radbourn's 679 innings in 1884 count as about 230, and Clayton Kershaw's 233 in 2015 as about 280. <span id="innings"></span></p>
+
+<h3>Relief pitchers</h3>
+<p>Relief innings count for more when the game is close. An inning under twice the usual pressure counts about 1.6 times. Saves earn nothing extra.</p>
+
+<h2>Comparing leagues and eras</h2>
+<p>It is easier to stand out in a weaker league, so players in one pay a fixed cost for every plate appearance or inning.</p>
+<table>
+<thead><tr><th>League</th><th>Hitters, runs per 600 plate appearances</th><th>Pitchers, runs per 200 innings</th></tr></thead>
+<tbody>
+<tr><td>Negro Leagues</td><td>14.7</td><td>3.9</td></tr>
+<tr><td>AL and NL while segregated</td><td>4.5, fading after integration to zero by 1974</td><td>2.0, fading the same way</td></tr>
+<tr><td>American Association, 1882&ndash;91</td><td>18 at first, 4 by 1887, 8 to 10 at the end</td><td>About 45% as much</td></tr>
+<tr><td>Union Association, 1884</td><td>27</td><td>12</td></tr>
+<tr><td>Federal League, 1914&ndash;15</td><td>8</td><td>3</td></tr>
+</tbody>
+</table>
+<p>Most of these come from players who moved between leagues: how much better or worse the same men did in each. The cost for the segregated majors and the one for Negro Leagues pitchers are judgements, because there is too little to measure them from.</p>
+<p>Nothing is charged for baseball getting better over time. A player is compared with his own era.</p>
+
+<h3>Military service</h3>
+<p>Players who served in the World Wars or Korea get an estimate for the games they missed: 80% of their usual rate, from the seasons around their service. Service dates come from published records. These players are marked WC, and <b>Adjust</b> can turn the estimate off.</p>
+
+<h2 id="negro-leagues">Negro Leagues</h2>
+<p>These seasons are rebuilt from surviving box scores and put on the same scale as the American and National Leagues.</p>
+<ul>
+<li><b>Playing time.</b> Schedules were short and many box scores are lost, so each season is credited as a full one. Games on record count exactly as they stand. The rest are filled in at the player's own rate, pulled toward average, because 40 hot games are partly luck. For most players the larger part of the total comes from this step.</li>
+<li><b>Batting</b> works as in the AL and NL before 1910, with values worked out for each league and season.</li>
+<li><b>Pitching</b> starts from runs allowed. Workloads are put on the same scale as everyone else's.</li>
+<li><b>Fielding</b> comes from putouts, assists and errors at each position. There is no framing, because nothing survives to estimate it from.</li>
+<li><b>Running</b> is estimated from the batting line: steals, triples, runs and walks, using what those meant in the AL and NL.</li>
+<li><b>Not included:</b> seasons in Cuba and Mexico. Most parks before 1935 are treated as average.</li>
+</ul>
+
+<h2 id="japan">Seasons in Japan</h2>
+<p>These are not in the ranking. A switch adds them on every page, from 1950 on: under <b>Adjust</b> on the Rankings page, and on Leaders and Compare. A player who went to Japan has it on his own page.</p>
+<ul>
+<li><b>Batting and pitching</b> are first compared with the same season in Japan, then moved to the AL and NL scale. A hitter loses 18 runs per 600 plate appearances, plus 29% of whatever he was above average. A pitcher loses about 6 runs per 200 innings, plus 23%: a little less in the 1950s, a little more now. Both come from the men who played in both places.</li>
+<li><b>Running</b> is estimated from the batting line. <b>Home runs</b> are corrected for each club's parks. Before 1974, seasons also carry the cost of the segregated majors, because that is who they are compared with.</li>
+<li><b>Fielding through 2015</b> comes from putouts, assists, errors and double plays at each position. It works like fielding before 1910 here.</li>
+<li><b>Fielding from 2019 on</b> comes from play-by-play at second, third, short, left and right, the same way as here: who made the play, and whose area the hits went through. At first, in center and behind the plate, and everywhere in 2016&ndash;18, men who also played in the AL or NL are rated from those seasons, and everyone else counts as average. Catchers have no framing.</li>
+<li><b>Position</b> credit from 2019 on follows the innings a man played at each spot and his games as DH. Before that it follows his main position that year.</li>
+<li><b>Seasons</b> count at the length they were played.</li>
+</ul>
+<p>The least certain years are those before 1970, when few men played in both places. Part of a man's fielding credit may belong to his club, because these records cannot fully separate the two.</p>
+
+<h2>What is measured, and what is estimated</h2>
+<div class="scroll"><table>
+<thead><tr><th></th><th>Before 1910</th><th>1910&ndash;87</th><th>1988 on</th><th>Negro Leagues</th></tr></thead>
+<tbody>
+<tr><td>Batting</td><td>Season totals, simulated run values</td><td>Season totals, run values from play-by-play</td><td>Same</td><td>Box scores, simulated run values</td></tr>
+<tr><td>Fielding</td><td>Estimated from box scores</td><td>Play-by-play, hit locations mostly estimated</td><td>Play-by-play, recorded locations</td><td>Putouts, assists and errors</td></tr>
+<tr><td>Framing</td><td>None</td><td>Estimated</td><td>Estimated, using called strikes; measured 2008&ndash;24</td><td>None</td></tr>
+<tr><td>Running</td><td>Estimated from steals, runs scored and triples</td><td>Play-by-play</td><td>Play-by-play</td><td>Estimated from batting lines</td></tr>
+<tr><td>Pitching</td><td>Runs allowed; FIP from 1901</td><td>FIP, and spray with mostly estimated locations</td><td>FIP, and spray with recorded locations</td><td>Runs allowed</td></tr>
+</tbody>
+</table></div>
+<p>The least certain numbers are fielding before 1910, framing before 2008, and Negro Leagues careers with few surviving games.</p>
+<p>These choices are this site's own, so the totals differ from Baseball-Reference and FanGraphs. The biggest differences are that framing counts, starters' innings are rescaled, and segregated leagues carry a cost.</p>
+
+<h2>Sources</h2>
+<dl>
+<dt>SABR Lahman</dt><dd>Batting, pitching, fielding and biographical data through 2025, including the Negro Leagues tables compiled by Seamheads.</dd>
+<dt>Retrosheet</dt><dd>Play-by-play for 1910&ndash;2026, used for fielding, baserunning, parks, run values and all of 2026. The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at <a href="https://www.retrosheet.org">www.retrosheet.org</a>.</dd>
+<dt>FanGraphs</dt><dd>Catcher framing runs, 2008&ndash;2024.</dd>
+<dt>Baseball-Reference</dt><dd>Game pressure (leverage) for relief pitchers.</dd>
+<dt>ProEyeKyuu</dt><dd>Batting and pitching totals for Japan, 1950&ndash;2025. Everything from Japan is used only when seasons in Japan are switched on.</dd>
+<dt>npbdata</dt><dd>Fielding totals for Japan through 2015, from <a href="https://github.com/npbnoitall/npbdata">npbnoitall on GitHub</a>.</dd>
+<dt>Nippon Baseball Data Repository</dt><dd>Play-by-play for Japan from 2019, and the 2026 season. This uses data sourced from the Nippon Baseball Data Repository, which can be accessed here: <a href="https://github.com/armstjc/Nippon-Baseball-Data-Repository">https://github.com/armstjc/Nippon-Baseball-Data-Repository</a></dd>
+</dl>
+</main>
+<script src="site.js"></script>
+<script>
+// Examples are read from the data so they always match the rankings.
+(async () => {
+  await loadPlayers();
+  const link = id => `<a href="${playerUrl(BY_ID.get(id))}">${esc(BY_ID.get(id).name)}</a>`;
+  const wins = async id => (await getJson(`data/players/${id}.json`)).bridge.innings;
+  const [old, now] = await Promise.all([wins('johnswa01'), wins('kershcl01')]);
+  if (old < 0 && now > 0) $('innings').innerHTML = `Over a career it takes ${num(-old, 0)} wins from ${link('johnswa01')} and gives ${num(now, 0)} to Kershaw.`;
+  const mays = BY_ID.get('mayswi01'), b = (await getJson('data/players/mayswi01.json')).bridge;
+  $('example').innerHTML = `For example, ${link('mayswi01')}'s ${num(mays.career_war, 0)} wins are ${num(b.batting + b.replacement_bat, 0)} from batting and playing time, ${num(b.fielding, 0)} from fielding, ${num(b.baserunning, 0)} from running, ${num(b.position, 0)} for playing center field and ${num(b.military, 0)} for time in the Army, less ${num(-b.league, 0)} for the strength of his leagues.`;
+  const carter = BY_ID.get('cartega01');
+  if (carter.career_framing_runs > 50) $('framing').innerHTML = `${link('cartega01')} is credited with about ${num(carter.career_framing_runs, 0)} runs over his career, all estimated this way.`;
+})().catch(e => console.error(e)); // the page reads fine without the examples
+</script>
+</body>
+</html>
