@@ -54,7 +54,7 @@
 </header>
 <main class="wrap" id="main"><p class="status">Loading&hellip;</p></main>
 
-<script src="football.js?v=0411faac"></script>
+<script src="football.js?v=b72a1caf"></script>
 <script src="../site.js?v=928ef0ae"></script>
 <script>
 let player, detail;
@@ -63,7 +63,7 @@ let player, detail;
 const NOTES = {
   gravity: 'What throws to teammates gained with this player on the field',
   rundef: 'What runs against this side of the defense bring',
-  kick: 'Kicking, punting and returning',
+  kick: 'Kicking, punting, and returning kicks and interceptions',
   pen: 'Flags avoided and flags drawn, from 1999',
 };
 const parts = () => winLines(player, detail).map(r => ({ ...r, note: r.note || skillNote(PARTS.find(x => x.key === r.key), r.pts) }));
@@ -83,11 +83,11 @@ function estimated() {
 
 function whySentence(rows) {
   const p = player, group = PLAYERS.filter(q => groupOf(q) === groupOf(p));
-  const words = { pass: 'passing', rec: 'catching passes', gravity: 'gravity', run: 'running with the ball', block: 'blocking', prush: 'rushing the passer', cov: 'pass coverage', rundef: 'stopping the run', kick: groupOf(p) === 'K/P' ? 'kicking' : 'kicks and returns', pen: 'few penalties', time: 'playing regularly' };
+  const words = { pass: 'passing', rec: 'catching passes', gravity: 'gravity', run: 'running with the ball', block: 'blocking', prush: 'rushing the passer', cov: 'pass coverage', rundef: 'stopping the run', kick: groupOf(p) === 'K/P' ? 'kicking' : ['DL', 'LB', 'DB'].includes(groupOf(p)) ? 'returns' : 'kicks and returns', pen: 'few penalties', time: 'playing regularly' };
   const plus = rows.filter(r => words[r.key] && r.w >= 0.3).sort((a, b) => b.wins - a.wins).slice(0, 2);
   if (plus[1] && plus[1].w < plus[0].w / 8) plus.pop();
   let s = plus.length ? `mostly for ${plus.map(r => `${words[r.key]} (${signed(r.w)} wins)`).join(' and ')}` : 'with no single strength that stands out';
-  const costWords = { pass: 'weak passing', rec: 'weak receiving', gravity: 'weak gravity', run: 'weak running', block: 'weak blocking', prush: 'a weak pass rush', cov: 'weak coverage', rundef: 'weak run defense', kick: 'weak kicking', pen: 'penalties', league: 'the league strength cost', two_way: 'two-way years counted as one job' };
+  const costWords = { pass: 'weak passing', rec: 'weak receiving', gravity: 'weak gravity', run: 'weak running', block: 'weak blocking', prush: 'a weak pass rush', cov: 'weak coverage', rundef: 'weak run defense', kick: groupOf(p) === 'K/P' ? 'weak kicking' : 'weak returns', pen: 'penalties', league: 'the league strength cost', two_way: 'two-way years counted as one job' };
   const cost = rows.filter(r => costWords[r.key] && r.w <= -Math.max(0.3, p.career_war * 0.05)).sort((a, b) => a.wins - b.wins)[0];
   if (cost) s += `, held back by ${costWords[cost.key]} (${signed(cost.w)})`;
   const place = key => PLAYERS.reduce((n, q) => n + (q[key] > p[key]), 1);

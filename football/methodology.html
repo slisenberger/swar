@@ -51,7 +51,7 @@
 <dt>WAR (wins above replacement)</dt><dd>How many more games a team would win with this player than with a replacement: someone any club could sign during the season for almost nothing.</dd>
 <dt>Score</dt><dd>Career WAR with extra weight on a player's best seasons. Score sets the order of the list. It is the same formula as for baseball: the best season counts four times, the fifth about 2.3 times, the tenth 1.5 times.
 <div class="formula">Score = &sum; WAR<sub>i</sub> &times; (1 + 3 &times; e<sup>&minus;i/5</sup>), with i = 0 for the best season</div></dd>
-<dt>Passing, Receiving, Gravity, Running, Blocking, Pass rush, Coverage, Run defense, Kicks, Penalties</dt><dd>The parts of WAR, in points compared with an average player at the same position in the same season. About 36 points make one win today, and about 42 around 1950.</dd>
+<dt>Passing, Receiving, Gravity, Running, Blocking, Pass rush, Coverage, Run defense, Kicks and returns, Penalties</dt><dd>The parts of WAR, in points compared with an average player at the same position in the same season. About 36 points make one win today, and about 42 around 1950.</dd>
 </dl>
 <p style="margin-top:12px">The list covers everyone with more than half a win, in the NFL, the AFL and the AAFC, from 1920 to 2026. The 2026 season is still being played and counts through week 16. A tenth of a win or 300 plays on the field in it is enough to be listed, so today’s starters are here too. Hall of Famers and players with three All-Pro or Pro Bowl seasons are always listed. A few players just below the line stay because they were listed before. Only the regular season counts; <b>Adjust</b> on the <a href="explorer.html">rankings</a> can add the playoffs. An NFL season is short and 22 players share every play, so the numbers are much smaller than in baseball. Quarterbacks fill the top, because every pass runs through one player; <b>No QB</b> shows the list without them. For everybody else, three wins is a fine career.</p>
 
@@ -76,7 +76,7 @@
 <tr><td>Before the throw, sacks</td><td>More than half the passer, then the tackles and the rest of the line</td><td>The player who made the sack, then the rest of the rush and the coverage</td></tr>
 <tr><td>Kind of throw: how deep, and where</td><td>Length and place of the throw: two fifths the receiver thrown at. The passer and the other receivers share the rest</td><td>Linebackers, safeties and the rush</td></tr>
 <tr><td>Caught or not</td><td>About two thirds the passer, one third the receiver thrown at</td><td>The defender in coverage on that receiver, then everyone else in coverage</td></tr>
-<tr><td>Interceptions</td><td>Four fifths the passer</td><td>Mostly the defender covering; a share for whoever caught or tipped it</td></tr>
+<tr><td>Interceptions</td><td>Four fifths the passer</td><td>Mostly the defender covering; a share for whoever caught or tipped it. The run after it is the returner's alone</td></tr>
 <tr><td>After the catch</td><td>Two thirds the player with the ball</td><td>The defender covering, then everyone chasing</td></tr>
 <tr><td>Runs, first four yards</td><td>Runner and blockers about evenly</td><td>The line and the linebackers near the gap</td></tr>
 <tr><td>Runs, beyond four yards</td><td>Three quarters the runner</td><td>Linebackers and safeties</td></tr>
@@ -106,12 +106,13 @@
 
 <h3>Kicks, returns and penalties</h3>
 <p>Field goals, punts and returns against what the average kicker or returner did from the same spot. Penalties count from 1999: the player who committed one is charged, and the player who drew it gets credit. On a kick return, the returner shares the gain with the blockers, but pays alone for losing the ball.</p>
+<p>The run after an interception goes to the returner in full: yards, touchdowns and lost balls, against the usual run after an interception. A few long returns decide it and most of that is luck, but it happened, so it counts. Before 1999 it is read from each season's interception yards.</p>
 
 <h2 id="old">Before 1999</h2>
 <p>There is no public play-by-play, so older seasons are read from what was written down: statistics, games and starts, team results, draft position, and All-Pro and Pro Bowl votes. Votes count only for these years.</p>
 <p>The reading is learned from today's players. Take a modern season, whose every play is known, and hide everything that nobody recorded in 1965 or 1985. What the remaining lines said about the true number is what they say about an old season. Prices follow the times: a touchdown pass was worth about a sixth more in the 1970s than now, and an interception about a seventh less.</p>
 <ul>
-<li><b>1970&ndash;98:</b> full team statistics, so the players of a team have to add up to what the team did. Every season since 1999 serves as a lesson. For older years it is those since 2016. Sacks by player since 1982, and partly since 1960.</li>
+<li><b>1970&ndash;98:</b> full team statistics, so the players of a team nearly add up to what the team did. Every season since 1999 serves as a lesson. For older years it is those since 2016. Sacks by player since 1982, and partly since 1960.</li>
 <li><b>1950&ndash;69:</b> no team statistics, so a team's result is read from its scores.</li>
 <li><b>Before 1950:</b> players went both ways. Their playing time counts as one job, so that they can be compared with others. <b>Adjust</b> can count both jobs.</li>
 </ul>
@@ -168,7 +169,7 @@
 </dl>
 <!-- /method text -->
 </main>
-<script src="football.js?v=0411faac"></script>
+<script src="football.js?v=b72a1caf"></script>
 <script src="../site.js?v=928ef0ae"></script>
 <script>
 // Two careers as examples, with the figures of the player pages. A line that rounds to nothing is left out.

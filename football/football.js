@@ -39,8 +39,8 @@ const PARTS = [
     about: 'Points above average from covering receivers, from takeaways and from tackling after the catch.' },
   { key: 'rundef', label: 'Run defense', at: ['DL', 'LB', 'DB'], skills: [],
     about: 'Points above average from stopping runs.' },
-  { key: 'kick', label: 'Kicks', at: ['QB', 'RB', 'WR', 'DB', 'K/P'], skills: [],
-    about: 'Points above average from kicking, punting and returning.' },
+  { key: 'kick', label: 'Kicks and returns', at: ['QB', 'RB', 'WR', 'LB', 'DB', 'K/P'], skills: [],
+    about: 'Points above average from kicking and punting, and from returning kicks and interceptions.' },
   { key: 'pen', label: 'Penalties', from: 1999, skills: [],
     about: 'Points above average from flags, the avoided ones and the ones drawn. From 1999.' },
 ];
