@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sWAR leaders: the best seasons and skills in football history</title>
+<meta name="description" content="The best single seasons ever, and the career leaders in throwing, catching, blocking, pass rush, coverage and more. Filter by years or position.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="sWAR">
+<meta property="og:title" content="sWAR leaders: the best seasons and skills in football history">
+<meta property="og:description" content="The best single seasons ever, and the career leaders in throwing, catching, blocking, pass rush, coverage and more. Filter by years or position.">
+<meta property="og:url" content="https://slisenberger.github.io/swar/football/leaderboards.html">
+<meta property="og:image" content="https://slisenberger.github.io/swar/football/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="preload" href="data/rankings.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="../site.css?v=928f8157">
+<style>.list main > .data { max-width: 860px; }</style>
+</head>
+<body class="list">
+<nav class="nav" aria-label="Site">
+  <a href="explorer.html" class="brand">sWAR</a>
+  <span class="sports" role="group" aria-label="Sport"><a href="../leaderboards.html">Baseball</a><a href="leaderboards.html" aria-current="true">Football</a></span>
+  <a href="explorer.html">Rankings</a>
+  <a href="leaderboards.html" aria-current="page">Leaders</a>
+  <a href="compare.html">Compare</a>
+  <a href="methodology.html">Method</a>
+</nav>
+<header class="head">
+  <h1 id="title">Leaders</h1>
+  <p id="about"></p>
+</header>
+<div class="controls">
+  <div class="group" id="views" role="group" aria-label="Seasons or careers"></div>
+  <div class="group" id="positions" role="group" aria-label="Position"></div>
+  <div class="group"><span class="lbl">Years</span>
+    <input type="number" id="from" aria-label="From year" placeholder="From" min="1920">
+    <span aria-hidden="true">&ndash;</span>
+    <input type="number" id="to" aria-label="To year" placeholder="To" min="1920"></div>
+</div>
+<div class="controls"><div class="group hide-sm" id="stats" role="group" aria-label="Statistic"></div><div class="group only-sm"><label for="stat">Statistic</label><select id="stat"></select></div><div class="group" id="rates" role="group" aria-label="Total or per 100 plays"></div></div>
+<main id="main" aria-live="polite"><p class="status">Loading&hellip;</p></main>
+
+<script src="football.js?v=0411faac"></script>
+<script src="../site.js?v=928ef0ae"></script>
+<script>
+// The parts first, then the single skills. The name in the files is the key; careers have career_ in front.
+const LISTS = [...PARTS, ...Object.entries(SKILLS).map(([key, x]) => ({ key, ...x }))];
+const STATS = {
+  season: {
+    war: { label: 'WAR', wins: true, about: 'The best single seasons, by wins above replacement. Playoff games are not counted.' },
+    ...Object.fromEntries(LISTS.map(x => [x.key, x])),
+  },
+  career: {
+    best3: { label: 'Best 3 seasons', career: 'apex3', best: 3, wins: true, about: 'WAR in the three best seasons, whether or not they were in a row.' },
+    best7: { label: 'Best 7 seasons', career: 'prime7', best: 7, wins: true, about: 'WAR in the seven best seasons, whether or not they were in a row.' },
+    best11: { label: 'Best 11 seasons', career: 'era11', best: 11, wins: true, about: 'WAR in the eleven best seasons, whether or not they were in a row.' },
+    ...Object.fromEntries(LISTS.map(x => [x.key, x])),
+  },
+};
+const SHOW = 100;
+let view, stat, wanted, pos, rate, shown, per100 = {}, turn = 0;
+
+// Only what the chosen position and years have
+const stats = () => Object.entries(STATS[view]).filter(([, x]) => x.wins || hasPart(x, pos, yearRange()));
+// A statistic the position doesn't have gives way to WAR, and comes back with the next position that has it.
+const keepStat = () => { const has = k => stats().some(([x]) => x === k); stat = has(wanted) ? wanted : has(stat) ? stat : stats()[0][0]; };
+// The plays that count for "Per 100 plays", or nothing where they are not known: { plays, of, career, season, from }
+const playsFor = span => { const x = per100[stat]; return view === 'career' && span?.from < x?.from ? null : x; };
+
+function readUrl() {
+  const q = new URLSearchParams(location.search);
+  view = q.get('view') === 'career' ? 'career' : 'season';
+  stat = STATS[view][q.get('stat')] ? q.get('stat') : Object.keys(STATS[view])[0];
+  wanted = stat;
+  pos = POSITIONS.includes(q.get('pos')) ? q.get('pos') : 'All';
+  rate = q.get('per') === '100';
+  $('from').value = q.get('from') || '';
+  $('to').value = q.get('to') || '';
+}
+// Each choice is a history entry, so Back returns to the previous list.
+function go() {
+  keepStat();
+  const q = new URLSearchParams({ view, stat });
+  if (pos !== 'All') q.set('pos', pos);
+  if (rate) q.set('per', '100');
+  if ($('from').value) q.set('from', $('from').value);
+  if ($('to').value) q.set('to', $('to').value);
+  if ('?' + q !== location.search) history.pushState(null, '', '?' + q);
+  update();
+}
+
+// Rows are { p, value, total?, year? }. per: the plays to count, for points per 100 of them.
+async function collect(s, span, per) {
+  const ok = p => p && playsAt(p, pos), inSpan = x => !span || (x.year >= span.from && x.year <= span.to);
+  if (view === 'career') {
+    if (!span) return PLAYERS.filter(ok).map(p => ({ p, value: p[s.career || (per ? 'per_' : 'career_') + stat], total: p['career_' + stat] }));
+    if (s.best) {
+      await loadSeasons();
+      return PLAYERS.filter(ok).map(p => {
+        const wars = p.seasons.filter(inSpan).map(x => x.war).sort((a, b) => b - a);
+        return { p, value: wars.length ? wars.slice(0, s.best).reduce((a, b) => a + b, 0) : null };
+      });
+    }
+    const sums = new Map(), least = per && atLeast(per, span);
+    for (const [, rows] of await loadSpan(span.from, span.to)) {
+      for (const id in rows) {
+        const v = rows[id][stat], n = per ? rows[id][per.plays] : 0;
+        if (!v || (per && !n)) continue;
+        const t = sums.get(id) || sums.set(id, { total: 0, n: 0 }).get(id);
+        t.total += v;
+        t.n += n;
+      }
+    }
+    return [...sums].map(([id, t]) => ({ p: BY_ID.get(id), total: t.total, value: !per ? t.total : t.n >= least ? 100 * t.total / t.n : null })).filter(r => ok(r.p));
+  }
+  await loadSeasons();
+  if (stat === 'war') {
+    return PLAYERS.filter(ok).flatMap(p => p.seasons.filter(x => !notPlayed(x) && inSpan(x)).map(x => ({ p, year: x.year, value: x.war - x.credit })));
+  }
+  if (!span && pos === 'All') {
+    return (await getJson('data/season_leaders.json'))[(per ? 'per_' : '') + stat].map(([id, year, value]) => ({ p: BY_ID.get(id), year, value }));
+  }
+  const files = await loadSpan(span ? span.from : FIRST_YEAR, span ? span.to : LAST_YEAR);
+  const points = r => !per ? r[stat] : r['per_' + stat] ?? (r[stat] && r[per.plays] >= per.season ? 100 * r[stat] / r[per.plays] : null);
+  return files.flatMap(([year, rows]) => Object.entries(rows).map(([id, r]) => ({ p: BY_ID.get(id), year, value: points(r) }))).filter(r => ok(r.p));
+}
+// Fewer plays are enough for a career inside a few years.
+const atLeast = (per, span) => view === 'season' ? per.season : span ? Math.min(per.career, per.season * (span.to - span.from + 1)) : per.career;
+
+async function update() {
+  const mine = ++turn, span = yearRange(), s = STATS[view][stat], choice = playsFor(span), per = rate ? choice : null;
+  shown = SHOW;
+  pills($('views'), [['season', 'Single seasons'], ['career', 'Careers']], view, v => { view = v; go(); });
+  pills($('positions'), POSITIONS, pos, v => { pos = v; go(); });
+  pills($('stats'), stats().map(([k, x]) => [k, x.label]), stat, v => { stat = wanted = v; go(); });
+  $('rates').hidden = !choice;
+  pills($('rates'), [['total', 'Total'], ['100', 'Per 100 plays']], per ? '100' : 'total', v => { rate = v === '100'; go(); });
+  $('stat').innerHTML = stats().map(([k, x]) => `<option value="${k}"${k === stat ? ' selected' : ''}>${x.label}</option>`).join('');
+  const when = span ? `, ${spanText(span)}` : ' of all time', what = s.label + (per ? ` per 100 ${per.of}` : '');
+  $('title').textContent = view === 'career' ? `${what}: career leaders${when}` : stat === 'war' ? `Best single seasons${when}` : `${what}: best single seasons${when}`;
+  $('about').textContent = s.about + (per ? ` Only ${view === 'season' ? 'seasons' : 'players'} with at least ${atLeast(per, span).toLocaleString('en')} ${per.of}.` : '')
+    + (view === 'season' && !(span?.to < SO_FAR.year) ? ' ' + SO_FAR.text : '');
+  $('main').innerHTML = '<p class="status">Loading&hellip;</p>';
+  try {
+    const rows = (await collect(s, span, per)).filter(r => r.value != null && r.value > 0).sort((a, b) => b.value - a.value || (b.total || 0) - (a.total || 0));
+    if (mine === turn) render(rows, s, per);
+  } catch (e) {
+    console.error(e);
+    if (mine === turn) $('main').innerHTML = '<p class="status err">Could not load the data. Check your connection and reload the page.</p>';
+  }
+}
+
+function render(rows, s, per) {
+  if (!rows.length) { $('main').innerHTML = '<p class="status">' + (per ? `Nobody has reached that many ${per.of} for this choice.` : 'Nothing was measured for that choice.') + '</p>'; return; }
+  const season = view === 'season', extra = !(season && stat === 'war'), digits = per || (season && s.wins) ? 2 : 1;
+  $('main').innerHTML = `<table class="data"><thead><tr><th class="rank">#</th><th class="l">Player</th>${season ? '<th>Year</th>' : '<th class="c hide-sm">Years</th>'}<th class="c hide-sm">Pos</th><th>${s.wins ? 'WAR' : per ? 'Per 100' : 'Points'}</th>${extra ? `<th>${season ? 'WAR' : 'Career WAR'}</th>` : ''}</tr></thead><tbody>${
+    rows.slice(0, shown).map((r, i) => {
+      const war = season ? r.p.seasons.find(x => x.year === r.year)?.war : r.p.career_war;
+      return `<tr><td class="rank">${i + 1}</td><td class="l name"><a href="${playerUrl(r.p)}">${esc(r.p.name)}</a>${flags(r.p)}</td>${
+        season ? `<td>${r.year}</td>` : `<td class="c hide-sm">${r.p.years}</td>`}<td class="c hide-sm">${posLabel(r.p)}</td><td class="strong">${num(r.value, digits)}</td>${
+        extra ? `<td>${num(war, season ? 2 : 1)}</td>` : ''}</tr>`;
+    }).join('')}</tbody></table>${rows.length > shown ? '<button type="button" class="btn more" id="more">Show more</button>' : ''}`;
+  if ($('more')) $('more').onclick = () => { shown += SHOW; render(rows, s, per); };
+}
+
+$('stat').addEventListener('change', e => { stat = wanted = e.target.value; go(); });
+for (const id of ['from', 'to']) $(id).addEventListener('input', debounce(go, 400));
+addEventListener('popstate', () => { readUrl(); update(); });
+readUrl();
+loadPlayers().then(data => { per100 = data.per_100; $('from').max = $('to').max = LAST_YEAR; keepStat(); return update(); }).catch(e => {
+  console.error(e);
+  $('main').innerHTML = '<p class="status err">Could not load the data. Check your connection and reload the page.</p>';
+});
+</script>
+</body>
+</html>

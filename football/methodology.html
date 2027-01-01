@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How sWAR works for football</title>
+<meta name="description" content="What the football numbers on the site mean, how each one is calculated, and where the data comes from.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="sWAR">
+<meta property="og:title" content="How sWAR works for football">
+<meta property="og:description" content="What the football numbers on the site mean, how each one is calculated, and where the data comes from.">
+<meta property="og:url" content="https://slisenberger.github.io/swar/football/methodology.html">
+<meta property="og:image" content="https://slisenberger.github.io/swar/football/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../site.css?v=928f8157">
+<style>
+.prose { max-width: 760px; font-size: 15px; line-height: 1.6; }
+.prose p, .prose ol { margin-bottom: 12px; }
+.prose ol { padding-left: 22px; }
+.prose li { margin-bottom: 8px; }
+.prose b { color: var(--text-bright); font-weight: 600; }
+.prose dt { font-weight: 600; color: var(--text-bright); margin-top: 12px; }
+.prose h3 { font-size: 15px; color: var(--text-bright); margin: 20px 0 6px; }
+.prose table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.4; margin-bottom: 12px; }
+.prose th { text-align: left; color: var(--text-muted); font-weight: 600; }
+.prose th, .prose td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--border-light); vertical-align: top; }
+.prose td:first-child { color: var(--text-bright); font-weight: 600; }
+.prose ul { padding-left: 22px; margin-bottom: 12px; }
+.prose .scroll table { min-width: 620px; }
+.prose dd .formula { margin: 8px 0 0; }
+.formula { font: 14px var(--font-mono); background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: 4px; padding: 10px 14px; margin-bottom: 12px; overflow-x: auto; }
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Site">
+  <a href="explorer.html" class="brand">sWAR</a>
+  <span class="sports" role="group" aria-label="Sport"><a href="../methodology.html">Baseball</a><a href="methodology.html" aria-current="true">Football</a></span>
+  <a href="explorer.html">Rankings</a>
+  <a href="leaderboards.html">Leaders</a>
+  <a href="compare.html">Compare</a>
+  <a href="methodology.html" aria-current="page">Method</a>
+</nav>
+<header class="head"><h1>How it works</h1><p>What the numbers mean, how each one is calculated, and where the data comes from.</p></header>
+<main class="wrap prose">
+<!-- method text -->
+<h2>What you're looking at</h2>
+<dl>
+<dt>WAR (wins above replacement)</dt><dd>How many more games a team would win with this player than with a replacement: someone any club could sign during the season for almost nothing.</dd>
+<dt>Score</dt><dd>Career WAR with extra weight on a player's best seasons. Score sets the order of the list. It is the same formula as for baseball: the best season counts four times, the fifth about 2.3 times, the tenth 1.5 times.
+<div class="formula">Score = &sum; WAR<sub>i</sub> &times; (1 + 3 &times; e<sup>&minus;i/5</sup>), with i = 0 for the best season</div></dd>
+<dt>Passing, Receiving, Gravity, Running, Blocking, Pass rush, Coverage, Run defense, Kicks, Penalties</dt><dd>The parts of WAR, in points compared with an average player at the same position in the same season. About 36 points make one win today, and about 42 around 1950.</dd>
+</dl>
+<p style="margin-top:12px">The list covers everyone with more than half a win, in the NFL, the AFL and the AAFC, from 1920 to 2026. The 2026 season is still being played and counts through week 16. A tenth of a win or 300 plays on the field in it is enough to be listed, so today’s starters are here too. Hall of Famers and players with three All-Pro or Pro Bowl seasons are always listed. Only the regular season counts; <b>Adjust</b> on the <a href="explorer.html">rankings</a> can add the playoffs. An NFL season is short and 22 players share every play, so the numbers are much smaller than in baseball. Quarterbacks fill the top, because every pass runs through one player; <b>No QB</b> shows the list without them. For everybody else, three wins is a fine career.</p>
+
+<h2>How a season becomes WAR</h2>
+<ol>
+<li><b>Value every play.</b> Down, distance and field position say how many points a team can expect to score next. A play is worth the change. A 5-yard run is good on third and 4 and poor on third and 10.</li>
+<li><b>Take out what no player earned.</b> The home field, the weather, the clock and the score, and who happens to fall on a fumble.</li>
+<li><b>Share the play among the 22 players on the field.</b> This is the heart of it, and it is explained below. Every point is handed out once.</li>
+<li><b>Compare with average.</b> Take away what an average player at the same position would have brought in the same season. Tight ends are measured against tight ends, receivers against receivers.</li>
+<li><b>Move from average to replacement.</b> An average starter is well worth having, so playing time earns credit: about 1.3 wins for a full season at quarterback, and a quarter of a win elsewhere. This assumes that a team of replacements would win 2 of 17 games.</li>
+<li><b>Adjust for the league, then turn points into wins.</b></li>
+</ol>
+<h3>Two examples</h3>
+<p id="example-gronkowski"></p>
+<p id="example-rice"></p>
+
+<h2>Who gets credit for a play</h2>
+<p>A pass is taken apart into steps: the time before the throw, the kind of throw, caught or not, intercepted or not, and the yards after the catch. A run is taken apart into the first four yards and everything beyond. On each step every player first gets what that player usually adds to such a play. What the play brought beyond that, good or bad, goes mostly to the players who were involved. The table shows who shares it.</p>
+<div><table>
+<thead><tr><th>Step</th><th>Offense</th><th>Defense</th></tr></thead>
+<tbody>
+<tr><td>Before the throw, sacks</td><td>More than half the passer, then the tackles and the rest of the line</td><td>The player who made the sack, then the rest of the rush and the coverage</td></tr>
+<tr><td>Kind of throw: how deep, and where</td><td>Length and place of the throw: two fifths the receiver thrown at. The passer and the other receivers share the rest</td><td>Linebackers, safeties and the rush</td></tr>
+<tr><td>Caught or not</td><td>About two thirds the passer, one third the receiver thrown at</td><td>The defender in coverage on that receiver, then everyone else in coverage</td></tr>
+<tr><td>Interceptions</td><td>Four fifths the passer</td><td>Mostly the defender covering; a share for whoever caught or tipped it</td></tr>
+<tr><td>After the catch</td><td>Two thirds the player with the ball</td><td>The defender covering, then everyone chasing</td></tr>
+<tr><td>Runs, first four yards</td><td>Runner and blockers about evenly</td><td>The line and the linebackers near the gap</td></tr>
+<tr><td>Runs, beyond four yards</td><td>Three quarters the runner</td><td>Linebackers and safeties</td></tr>
+<tr><td>Fumbles</td><td>The player who lost the ball</td><td>Whoever knocked it out, then the others</td></tr>
+</tbody>
+</table></div>
+<p>What a player <b>usually adds</b> comes from one large model over all plays since 1999. It compares teams with the player and without, reads the player's own statistics, playing time, draft position and age, and pulls the estimate toward average when there is little to go on.</p>
+
+<h3>Passing</h3>
+<p>For quarterbacks: the throws themselves, avoiding sacks, avoiding turnovers, the part of the yards after the catch that stays when the receivers change, and how much better the team ran with that quarterback on the field.</p>
+
+<h3>Receiving</h3>
+<p>Throws at the player: getting open, catching and holding on to the ball. What a throw brings beyond the usual is shared with the passer. Drawing throws counts a little too: 100 more than usual bring about two points. What counts most is how much each throw gains.</p>
+
+<h3>Gravity</h3>
+<p>What throws to teammates gained with the player on the field. A receiver nobody wants to leave alone makes room for the others, and a tight end may help by blocking. Since 2016 it is found by comparing plays with the player on and off the field, and it allows for who else was out there. For 1999&ndash;2015 the same is done game by game. Before 1999 it is estimated from the stat sheet. For most players it is small.</p>
+
+<h3>Running</h3>
+<p>Every run with the ball, and the yards after a catch, for backs, receivers and quarterbacks alike. It is one skill, and each player's page shows its two parts: own runs, and running after a catch. Carrying the ball often earns little by itself: what counts is gaining more than an average back would have.</p>
+
+<h3>Blocking</h3>
+<p>The hardest job to measure, because five players act as one. A pressure from the edge speaks mostly of the tackle, one up the middle mostly of the guards and the center. On runs, the nearer the gap, the more a blocker owns. Film graders' counts of blocks won helped to set how a line's work is shared. Since 2016 a player's own pass blocks won count too. Where no count was published, it is estimated from the team's rate and the player's other seasons. For backs, receivers and tight ends, blocking is mostly what teammates' runs gain with the player on the field.</p>
+
+<h3>Pass rush, coverage and run defense</h3>
+<p>Rushers are paid for sacks, hits, hurries and rushes won, and for what the passer does worse with them on the field. For coverage, the records name the defender since 2018. For 1999&ndash;2017 the defender is worked out from tackles, passes defended and who usually played on that side. Run defense goes by the place of the run and the depth of the tackle.</p>
+
+<h3>Kicks, returns and penalties</h3>
+<p>Field goals, punts and returns against what the average kicker or returner did from the same spot. Penalties count from 1999: the player who committed one is charged, and the player who drew it gets credit.</p>
+
+<h2 id="old">Before 1999</h2>
+<p>There is no public play-by-play, so older seasons are read from what was written down: statistics, games and starts, team results, draft position, and All-Pro and Pro Bowl votes. Votes count only for these years.</p>
+<p>The reading is learned from today's players. Take a season of 2016&ndash;25, whose every play is known, and hide everything that nobody recorded in 1965 or 1985. What the remaining lines said about the true number is what they say about an old season. Prices follow the times: a touchdown pass was worth about a sixth more in the 1970s than now, and an interception about a seventh less.</p>
+<ul>
+<li><b>1970&ndash;98:</b> full team statistics. Sacks by player since 1982, and partly since 1960.</li>
+<li><b>1950&ndash;69:</b> no team statistics, so a team's result is read from its scores.</li>
+<li><b>Before 1950:</b> players went both ways. Their playing time counts as one job, so that they can be compared with others. <b>Adjust</b> can count both jobs.</li>
+</ul>
+<p>With less to go on, old numbers are pulled closer to average. The greatest old seasons were probably a bit greater than they look here.</p>
+
+<h2>Comparing leagues and eras</h2>
+<p>It is easier to stand out in a weaker league, so players in one pay a fixed cost for their playing time. Points for 1,000 plays, about one season:</p>
+<table>
+<thead><tr><th>League</th><th>Quarterbacks</th><th>Everyone else</th></tr></thead>
+<tbody>
+<tr><td>NFL while Black players were shut out or held back</td><td>13 to 18 until 1960, then fading to zero by 1985</td><td>4 to 5, fading the same way</td></tr>
+<tr><td>AFL, 1960&ndash;69</td><td>59 in the first year, about 30 in the middle, 21 in 1969</td><td>17, about 9, 6</td></tr>
+<tr><td>AAFC, 1946&ndash;49</td><td>51 in the first year, then about 30</td><td>16, then about 9</td></tr>
+</tbody>
+</table>
+<p>The cost of the AFL and the AAFC comes from players who moved between leagues. The cost of the segregated years is a judgement, as in baseball. Nothing is charged for football getting better over time: a player is compared with the same era.</p>
+<p><b>Passing eras.</b> Teams passed 29 times a game in the 1970s and 37 times in the 2010s, so modern quarterbacks had more chances to add wins. That is what happened, and it stays in. <b>Adjust</b> can give every era the same number of passes.</p>
+<p><b>Military service.</b> Players who served in World War II or Korea get 80% of their usual rate for the games they missed. These players are marked WC, and <b>Adjust</b> can turn the estimate off.</p>
+
+<h2>What is measured, and what is estimated</h2>
+<div class="scroll"><table>
+<thead><tr><th></th><th>Before 1950</th><th>1950&ndash;69</th><th>1970&ndash;98</th><th>1999&ndash;2015</th><th>2016 on</th></tr></thead>
+<tbody>
+<tr><td>Who played</td><td>Games, some starts</td><td>Games, starts</td><td>Games, starts</td><td>By game</td><td>By play</td></tr>
+<tr><td>Passing, receiving, running</td><td>Season totals</td><td>Season totals</td><td>Season totals with team statistics</td><td>Play-by-play</td><td>Play-by-play</td></tr>
+<tr><td>Gravity</td><td>Estimated from the stat sheet</td><td>Same</td><td>Same</td><td>Games with the player and without</td><td>Plays with the player and without</td></tr>
+<tr><td>Blocking</td><td>Team results and honors</td><td>Same</td><td>Same</td><td>Play-by-play, shared by estimate</td><td>Same, with who rushed from where and pass blocks won</td></tr>
+<tr><td>Coverage</td><td>Interceptions, team results</td><td>Same</td><td>Same, with team statistics</td><td>Defender worked out</td><td>Defender named since 2018</td></tr>
+<tr><td>Pass rush</td><td>Team results and honors</td><td>Some sacks</td><td>Sacks since 1982</td><td>Sacks and hits by play</td><td>Same, with pass rushes won, and pressures by game since 2018</td></tr>
+</tbody>
+</table></div>
+
+<h2>What to be careful with</h2>
+<ul>
+<li><b>Offensive linemen.</b> The differences between them are small here and uncertain. What a great tackle saves is partly invisible in the records.</li>
+<li><b>Corners nobody throws at.</b> A pass that never came leaves no trace. Reputation says some of them were greater than this list does.</li>
+<li><b>Edge and inside rushers</b> are each compared with their own kind. The same player usually did a little better after moving inside, so edge rushers may be a bit underrated.</li>
+<li><b>Old pass rushers listed as linebackers.</b> The record books call players like Lawrence Taylor linebackers. Those of 1982&ndash;98 with more than half a sack per full game of playing time stand here as EDGE. Of today's players above that line, 73 of 76 are edge rushers. Only the label changes, not the WAR.</li>
+<li><b>Old seasons</b> rest on a few lines. Treat neighbors on the list as tied.</li>
+<li><b>One season is short.</b> Sixteen games leave a lot of luck in any single year.</li>
+<li><b>2026 is the roughest modern season.</b> The record of who was on the field for each play comes out after the season. Until then it is worked out from how much each player played in a game. Most players will move by less than a tenth of a win, a few quarterbacks by more.</li>
+</ul>
+<p>As a check, the ratings were asked about games they had never seen, knowing only who played. They explained about 11% of the differences between offenses in a single game. The betting line, which knows far more, explained about 14%. Single games are mostly luck.</p>
+<p>These choices are this site's own, so the totals differ from other football WARs. Pro Football Focus, for example, builds its WAR from the grades its staff gives every player on every play. Here the points come from what the plays brought.</p>
+
+<h2>Sources</h2>
+<dl>
+<dt>nflverse</dt><dd>Play-by-play, rosters, snap counts and schedules since 1999, from <a href="https://github.com/nflverse/nflverse-data">nflverse-data</a> (CC BY 4.0), with expected points from <a href="https://www.nflfastr.com">nflfastR</a>. Who was on the field since 2016 comes from NFL Next Gen Stats and, from 2023, FTN Data (CC BY-SA 4.0). Weekly charting since 2018 comes from Pro Football Reference through nflverse.</dd>
+<dt>Wikipedia</dt><dd>All-Pro teams, Pro Bowls, draft lists and biographies (CC BY-SA 4.0).</dd>
+<dt>FiveThirtyEight</dt><dd>Scores of games before 1999, from the <a href="https://github.com/fivethirtyeight/nfl-elo-game">NFL Elo project</a>.</dd>
+<dt>Season statistics before 1999</dt><dd>NFL.com's player statistics, from public collections on GitHub. They are used in the calculation and not reprinted here.</dd>
+<dt>ESPN Analytics and Pro Football Focus</dt><dd>Published counts of blocks and pass rushes won. They taught the program how a line's work is shared, and since 2016 they count for the player. Not reprinted here.</dd>
+</dl>
+<!-- /method text -->
+</main>
+<script src="football.js?v=0411faac"></script>
+<script src="../site.js?v=928ef0ae"></script>
+<script>
+// Two careers as examples, with the figures of the player pages. A line that rounds to nothing is left out.
+async function example(id, words, write) {
+  const el = $('example-' + id.split('-').at(-1)), p = BY_ID.get(id);
+  if (!el) return;
+  const list = winLines(p, await loadDetail(p)).filter(r => r.w).map(r => `${num(r.w)} ${words[r.key] || 'from ' + r.label.toLowerCase()}`);
+  el.innerHTML = write(`<a href="${playerUrl(p)}">${p.name}</a>`, `The ${num(p.career_war)} wins are ${list.slice(0, -1).join(', ')} and ${list.at(-1)}.`);
+}
+(async () => {
+  await loadPlayers();
+  await example('rob-gronkowski', {
+    rec: 'from throws to Gronkowski', gravity: 'from gravity (throws to teammates went better with Gronkowski on the field)', run: 'from running after the catch',
+    block: 'from blocking for runs', pen: 'for flags drawn', time: 'for playing time',
+  }, (name, wins) => `${name}'s whole career falls in the years when every play is on record. ${wins}`);
+  await example('jerry-rice', {
+    rec: 'from catching', time: 'for playing time',
+  }, (name, wins) => `${name} played mostly before play-by-play. The seasons through 1998 are read from statistics, team results and what the same lines meant for today's receivers. ${wins}`);
+})().catch(e => console.error(e)); // the page reads fine without them
+</script>
+</body>
+</html>

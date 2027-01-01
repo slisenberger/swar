@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sWAR football player page</title>
+<meta name="description" content="Where a football player ranks among the greatest of all time, and where the value came from, season by season.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="sWAR">
+<meta property="og:title" content="sWAR football player page">
+<meta property="og:description" content="Where a football player ranks among the greatest of all time, and where the value came from, season by season.">
+<meta property="og:url" content="https://slisenberger.github.io/swar/football/player.html">
+<meta property="og:image" content="https://slisenberger.github.io/swar/football/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="preload" href="data/rankings.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="../site.css?v=928f8157">
+<style>
+.who { max-width: 1040px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap; }
+.head h1 { font-size: 24px; }
+.why { font-size: 17px; line-height: 1.5; color: var(--text-bright); max-width: 72ch; }
+.stats { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 8px 0; }
+.stats dt { font-size: 12px; color: var(--text-muted); }
+.stats dd { font: 600 16px var(--font-mono); color: var(--text-bright); }
+.stats.big { margin-top: 18px; }
+.stats.big dd { font-size: 22px; }
+.bridge { max-width: 900px; }
+.bridge td { padding: 8px; }
+.bridge td.l { white-space: normal; width: 44%; }
+.bridge b { font-weight: 600; color: var(--text-bright); }
+.bridge small { display: block; font-size: 12px; font-weight: 400; color: var(--text-muted); }
+.bridge tr { background: none !important; }
+.bar { position: relative; height: 14px; min-width: 200px; }
+.bar i { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+.bar .up { background: #2f8f41; } .bar .down { background: #b5453f; } .bar .total { background: var(--accent); }
+.similar { max-width: 700px; }
+@media (max-width: 760px) { .stats.big dd { font-size: 20px; } .picker, .picker input { width: 100%; } .bridge td.l { width: auto; } .stats { gap: 10px 22px; } }
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Site">
+  <a href="explorer.html" class="brand">sWAR</a>
+  <span class="sports" role="group" aria-label="Sport"><a href="../explorer.html">Baseball</a><a href="explorer.html" aria-current="true">Football</a></span>
+  <a href="explorer.html">Rankings</a>
+  <a href="leaderboards.html">Leaders</a>
+  <a href="compare.html">Compare</a>
+  <a href="methodology.html">Method</a>
+</nav>
+<header class="head">
+  <div class="who"><div><h1 id="name">&nbsp;</h1><p id="bio"></p></div>
+  <span class="picker"><label class="sr-only" for="search">Find another player</label><input type="text" id="search" placeholder="Find another player"></span></div>
+</header>
+<main class="wrap" id="main"><p class="status">Loading&hellip;</p></main>
+
+<script src="football.js?v=0411faac"></script>
+<script src="../site.js?v=928ef0ae"></script>
+<script>
+let player, detail;
+
+// ── Where the WAR comes from ──
+const NOTES = {
+  gravity: 'What throws to teammates gained with this player on the field',
+  rundef: 'What runs against this side of the defense bring',
+  kick: 'Kicking, punting and returning',
+  pen: 'Flags avoided and flags drawn, from 1999',
+};
+const parts = () => winLines(player, detail).map(r => ({ ...r, note: r.note || skillNote(PARTS.find(x => x.key === r.key), r.pts) }));
+// A part made of several skills says what each of them adds.
+function skillNote(x, pts) {
+  const sum = k => detail.season_detail.reduce((t, s) => t + skillIn(x, k, s), 0), has = x.skills.filter(k => Math.abs(sum(k)) >= 0.05);
+  if (has.length < 2) return (NOTES[x.key] || (SKILLS[has[0]] || x).about.replace(/\.$/, '')) + (x.key === 'gravity' ? estimated() : '');
+  const v = addUp(has.map(sum), pts, 0);
+  return has.map((k, i) => [SKILLS[k].label, v[i]]).filter(s => s[1]).map(s => `${s[0]}&nbsp;${signed(s[1], 0)}`).join(' · ');
+}
+
+// Before 1999 there is no play-by-play, so no plays with and without the player to compare.
+function estimated() {
+  const years = detail.season_detail.filter(s => s.gravity).map(s => s.year);
+  return years[0] >= 1999 ? '' : `, estimated from the stat sheet${years.at(-1) >= 1999 ? ' before 1999' : ''}`;
+}
+
+function whySentence(rows) {
+  const p = player, group = PLAYERS.filter(q => groupOf(q) === groupOf(p));
+  const words = { pass: 'passing', rec: 'catching passes', gravity: 'gravity', run: 'running with the ball', block: 'blocking', prush: 'rushing the passer', cov: 'pass coverage', rundef: 'stopping the run', kick: groupOf(p) === 'K/P' ? 'kicking' : 'kicks and returns', pen: 'few penalties', time: 'playing regularly' };
+  const plus = rows.filter(r => words[r.key] && r.w >= 0.3).sort((a, b) => b.wins - a.wins).slice(0, 2);
+  if (plus[1] && plus[1].w < plus[0].w / 8) plus.pop();
+  let s = plus.length ? `mostly for ${plus.map(r => `${words[r.key]} (${signed(r.w)} wins)`).join(' and ')}` : 'with no single strength that stands out';
+  const costWords = { pass: 'weak passing', rec: 'weak receiving', gravity: 'weak gravity', run: 'weak running', block: 'weak blocking', prush: 'a weak pass rush', cov: 'weak coverage', rundef: 'weak run defense', kick: 'weak kicking', pen: 'penalties', league: 'the league strength cost', two_way: 'two-way years counted as one job' };
+  const cost = rows.filter(r => costWords[r.key] && r.w <= -Math.max(0.3, p.career_war * 0.05)).sort((a, b) => a.wins - b.wins)[0];
+  if (cost) s += `, held back by ${costWords[cost.key]} (${signed(cost.w)})`;
+  const place = key => PLAYERS.reduce((n, q) => n + (q[key] > p[key]), 1);
+  const peak = place('prime7'), career = place('career_war');
+  if (peak < career * 0.75) s += `. The best seasons stand out more than the career total: #${peak} for best seven, #${career} for career WAR`;
+  else if (career < peak * 0.75) s += `. The career total stands out more than the best seasons: #${career} for career WAR, #${peak} for best seven`;
+  return `Ranks #${p.rank} of ${PLAYERS.length.toLocaleString('en')} and #${group.indexOf(p) + 1} of ${group.length.toLocaleString('en')} ${GROUP_NAMES[groupOf(p)]}, ${s}.`;
+}
+
+function breakdown(rows) {
+  const lo = Math.min(0, ...cumulative(rows)), hi = Math.max(...cumulative(rows), 0.01), at = v => (v - lo) / (hi - lo) * 100;
+  let sum = 0;
+  const bar = (a, b, cls) => `<div class="bar" aria-hidden="true"><i class="${cls}" style="left:${at(Math.min(a, b))}%;width:${Math.max(0.4, Math.abs(at(b) - at(a)))}%"></i></div>`;
+  return `<table class="data bridge"><thead><tr><th class="l"></th><th class="hide-sm"></th><th>Points</th><th>Wins</th></tr></thead><tbody>${rows.map(r => {
+    const from = sum;
+    sum += r.wins;
+    return `<tr><td class="l"><b>${r.label}</b><small>${r.note}</small></td><td class="barcell hide-sm">${bar(from, sum, r.wins < 0 ? 'down' : 'up')}</td><td>${signed(r.pts, 0)}</td><td>${signed(r.w)}</td></tr>`;
+  }).join('')}</tbody><tfoot><tr><td class="l">Career WAR</td><td class="barcell hide-sm">${bar(0, sum, 'total')}</td><td>${num(rows.reduce((t, r) => t + r.pts, 0), 0)}</td><td>${num(player.career_war)}</td></tr></tfoot></table>`;
+}
+function cumulative(rows) { let s = 0; return rows.map(r => s += r.wins); }
+
+// ── Honors, and the playoffs ──
+const times = n => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
+const honors = p => [p.hof ? 'Hall of Fame' : '', p.all_pro ? `All-Pro ${times(p.all_pro)}` : '', p.pro_bowls ? `${p.pro_bowls} Pro Bowl${p.pro_bowls === 1 ? '' : 's'}` : ''].filter(Boolean);
+function notes() {
+  const v = player.playoff_war, amount = num(Math.abs(v), Math.abs(v) < 1 ? 2 : 1);
+  return [Math.abs(v) >= 0.05 ? `Playoff games are not counted. They would ${v > 0 ? 'add' : 'take off'} ${amount} wins.` : 'Playoff games are not counted.',
+    player.all_pro ? 'All-Pro counts the first and second teams of that year’s main lists, returners and special teamers included.' : ''].filter(Boolean).join(' ');
+}
+
+// ── Similar careers: the same position group, alike in value, best seasons and parts ──
+function similar() {
+  const keys = ['career_war', 'prime7', 'apex3', 'era11', ...PARTS.map(x => 'career_' + x.key)];
+  const pool = PLAYERS.filter(p => groupOf(p) === groupOf(player));
+  const max = keys.map(k => Math.max(1e-9, ...pool.map(p => Math.abs(p[k] || 0))));
+  const gap = p => keys.reduce((s, k, i) => s + (((p[k] || 0) - (player[k] || 0)) / max[i]) ** 2, 0);
+  return pool.filter(p => p !== player).map(p => [gap(p), p]).sort((a, b) => a[0] - b[0]).slice(0, 5).map(x => x[1]);
+}
+
+// ── Season chart ──
+function drawChart() {
+  const canvas = $('years');
+  if (!canvas) return;
+  const s = detail.season_detail, H = 210, pad = { l: 34, r: 6, t: 10, b: 24 };
+  const best = new Set([...s].sort((a, b) => b.war - a.war).slice(0, 7));
+  const y0 = s[0].year, y1 = s[s.length - 1].year, n = y1 - y0 + 1;
+  const lo = Math.min(0, ...s.map(x => x.war)), hi = Math.max(0.5, ...s.map(x => x.war)) * 1.05;
+  const { ctx, width } = openCanvas(canvas, H);
+  const slot = Math.min(46, (width - pad.l - pad.r) / n), Y = v => H - pad.b - (v - lo) / (hi - lo) * (H - pad.t - pad.b);
+  const step = niceStep(hi - lo, 5, 0.1);
+  ctx.textAlign = 'right';
+  for (let i = Math.ceil(lo / step); i * step <= hi; i++) {
+    const v = i * step;
+    ctx.fillStyle = '#9aa4af';
+    ctx.fillText(num(v, step < 1 ? 1 : 0), pad.l - 6, Y(v) + 4);
+    ctx.fillStyle = i === 0 ? '#4d5561' : '#21262d';
+    ctx.fillRect(pad.l, Y(v), width - pad.l - pad.r, 1);
+  }
+  ctx.textAlign = 'center';
+  const every = Math.ceil(34 / slot);
+  for (let i = 0; i < n; i += every) { ctx.fillStyle = '#9aa4af'; ctx.fillText(y0 + i, pad.l + slot * (i + 0.5), H - 7); }
+  for (const x of s) {
+    ctx.fillStyle = best.has(x) ? '#58a6ff' : '#34567f';
+    const top = Math.min(Y(0), Y(x.war));
+    ctx.fillRect(pad.l + slot * (x.year - y0) + slot * 0.1, top, slot * 0.8, Math.max(1, Math.abs(Y(0) - Y(x.war))));
+    if (x.credit) {
+      ctx.fillStyle = '#bc8cff';
+      ctx.fillRect(pad.l + slot * (x.year - y0) + slot * 0.1, Y(x.war), slot * 0.8, Y(x.war - x.credit) - Y(x.war));
+    }
+  }
+  const tip = $('tip');
+  canvas.onpointermove = e => {
+    const x = s.find(d => d.year === y0 + Math.floor((e.offsetX - pad.l) / slot));
+    if (!x) return canvas.onpointerleave();
+    tip.innerHTML = `<b>${x.year}</b> ${num(x.war, 2)} WAR${notPlayed(x) ? '<br>Estimated: military service' : x.credit ? `<br>${num(x.credit, 2)} of it estimated: military service` : ''}`;
+    tip.style.display = 'block';
+    tip.style.top = '0';
+    tip.style.left = Math.min(e.offsetX + 12, width - tip.offsetWidth) + 'px';
+  };
+  canvas.onpointerleave = () => { tip.style.display = 'none'; };
+}
+
+function seasonTable(rows) {
+  const s = detail.season_detail, keys = PARTS.filter(x => rows.some(r => r.key === x.key) || s.some(d => Math.abs(d[x.key]) >= 0.5)), games = s.some(x => x.games);
+  const total = k => s.reduce((t, x) => t + (x[k] || 0), 0), big = [...rows].sort((a, b) => Math.abs(b.wins) - Math.abs(a.wins))[0], b = detail.bridge[big.key];
+  return `<div class="scroll"><table class="data"><thead><tr><th class="c">Year</th><th class="c">Club</th><th class="c">Pos</th>${games ? '<th>Games</th>' : ''}<th>WAR</th>${keys.map(x => `<th title="${x.about}">${x.label}</th>`).join('')}</tr></thead><tbody>${
+    s.map(x => notPlayed(x)
+      ? `<tr><td class="c">${x.year}</td><td class="c"></td><td class="c"></td>${games ? '<td></td>' : ''}<td class="strong">${num(x.war, 2)}</td><td class="l dim" colspan="${Math.max(1, keys.length)}">Estimated: in military service</td></tr>`
+      : `<tr><td class="c">${x.year}${x.league ? ` <span class="flag flag-afl">${x.league}</span>` : ''}</td><td class="c">${x.club}</td><td class="c">${x.pos}</td>${games ? `<td>${x.games ?? '\u2014'}</td>` : ''}<td class="strong">${num(x.war, 2)}${partCredit(x)}</td>${keys.map(k => runs(x[k.key])).join('')}</tr>`).join('')
+  }</tbody><tfoot><tr><td class="c">Total</td><td></td><td></td>${games ? `<td>${s.every(x => x.games || notPlayed(x)) ? total('games') : ''}</td>` : ''}<td>${num(player.career_war, 2)}</td>${keys.map(k => `<td>${num(rows.find(r => r.key === k.key)?.pts ?? total(k.key), 0)}</td>`).join('')}</tr></tfoot></table></div>
+<p class="legend">WAR is in wins above replacement; the other columns are points above an average player at the same job (about ${Math.round(b[1] / b[0])} points to a win).${rows.some(r => r.key === 'time') ? ' Playing time is in WAR but not in the columns.' : ''}${s.some(x => x.year === SO_FAR.year) ? ' ' + SO_FAR.text : ''}</p>`;
+}
+
+// ── Points split by skill, one table for each part that has more than one ──
+const add = (list, f) => list.reduce((t, s) => t + (f(s) || 0), 0);
+function skillTable(x) {
+  const rows = detail.season_detail.filter(s => x.skills.some(k => skillIn(x, k, s)));
+  const shows = v => Math.abs(v) >= 0.05, keys = x.skills.filter(k => rows.some(s => shows(skillIn(x, k, s))) || shows(add(rows, s => skillIn(x, k, s))));
+  if (keys.length < 2) return '';
+  const cell = v => `<td class="${tone(v)}">${num(v || null)}</td>`;
+  return `<h2>${x.label} by skill</h2>
+<div class="scroll"><table class="data skills"><thead><tr><th class="c">Year</th>${keys.map(k => `<th title="${SKILLS[k].about}"><a href="leaderboards.html?view=career&stat=${k}">${SKILLS[k].label}</a></th>`).join('')}<th>All ${x.label.toLowerCase()}</th></tr></thead><tbody>${
+    rows.map(s => `<tr><td class="c">${s.year}</td>${keys.map(k => cell(skillIn(x, k, s))).join('')}<td class="strong">${num(s[x.key] || 0)}</td></tr>`).join('')
+  }</tbody><tfoot><tr><td class="c">Total</td>${keys.map(k => `<td>${num(add(rows, s => skillIn(x, k, s)))}</td>`).join('')}<td>${num(add(rows, s => s[x.key]))}</td></tr></tfoot></table></div>
+<p class="legend">Points above an average player at the same job. Pick a heading for the career leaders.</p>`;
+}
+
+function render() {
+  const p = player, rows = parts(), like = similar();
+  document.title = `${p.name}: sWAR football`;
+  $('name').innerHTML = esc(p.name) + flags(p);
+  const played = detail.season_detail.filter(x => !notPlayed(x)).length;
+  const rival = ['AFL', 'AAFC'].filter(x => p[x.toLowerCase()] < played).map(x => `${p[x.toLowerCase()]} of ${played} seasons in the ${x} (${num(p[x.toLowerCase() + '_war'])} WAR)`);
+  $('bio').textContent = [`#${p.rank} all time`, p.primary_pos, p.years, ...rival, ...honors(p)].join(' · ');
+  $('main').innerHTML = `
+<p class="why">${esc(whySentence(rows))}</p>
+<dl class="stats big"><div><dt>Score</dt><dd>${num(p.score)}</dd></div><div><dt>WAR</dt><dd>${num(p.career_war)}</dd></div><div><dt>Best season</dt><dd>${num(p.best_season, 2)}</dd></div><div><dt>Best 7</dt><dd>${num(p.prime7)}</dd></div></dl>
+<p class="legend">${notes()}</p>
+<h2>Season by season</h2>
+<div class="chart"><canvas id="years" role="img" aria-label="WAR in each season; the table below has the figures"></canvas><div class="tip" id="tip"></div></div>
+<p class="legend"><span class="swatch" style="background:#58a6ff"></span>Best 7 seasons<span class="swatch" style="background:#34567f"></span>Other seasons${p.war_credit > 0 ? '<span class="swatch" style="background:#bc8cff"></span>Estimated, military service' : ''}</p>
+<h2>Where the ${num(p.career_war)} wins come from</h2>
+${breakdown(rows)}
+<h2>Seasons</h2>
+${seasonTable(rows)}
+${PARTS.map(skillTable).join('')}
+<h2>Similar careers</h2>
+<table class="data similar"><thead><tr><th class="rank">#</th><th class="l">Player</th><th class="c">Pos</th><th>Score</th><th>WAR</th><th></th></tr></thead><tbody>${
+  like.map(q => `<tr><td class="rank">${q.rank}</td><td class="l name"><a href="${playerUrl(q)}">${esc(q.name)}</a></td><td class="c">${posLabel(q)}</td><td class="strong">${num(q.score)}</td><td class="strong">${num(q.career_war)}</td><td><a href="compare.html?players=${p.id},${q.id}" aria-label="Compare with ${esc(q.name)}">Compare</a></td></tr>`).join('')}</tbody></table>`;
+  drawChart();
+}
+addEventListener('resize', debounce(() => { if (detail) drawChart(); }, 150));
+
+(async () => {
+  const id = new URLSearchParams(location.search).get('id');
+  try {
+    await loadPlayers();
+    attachPicker($('search'), p => { location.href = playerUrl(p); });
+    player = BY_ID.get(id);
+    if (!player) {
+      $('name').textContent = 'Player not found';
+      $('main').innerHTML = '<p class="status">Search for a player above, or go to the <a href="explorer.html">rankings</a>. The list covers players with more than half a win of career WAR, and everyone with a tenth of a win or 300 plays in 2026. Hall of Famers and players with three All-Pro or Pro Bowl seasons are always in it.</p>';
+      $('search').focus();
+      return;
+    }
+    detail = await loadDetail(player);
+    render();
+  } catch (e) {
+    console.error(e);
+    $('main').innerHTML = '<p class="status err">Could not load this player. Check your connection and reload the page.</p>';
+  }
+})();
+</script>
+</body>
+</html>
